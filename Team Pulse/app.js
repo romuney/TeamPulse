@@ -36,8 +36,7 @@ const expanded=keep('expanded',new Set());    /* раскрытые узлы в 
 /* раскрытые стримы в двухуровневой разбивке состава. Живёт рядом с expanded и
    по той же причине: это состояние показа, а не отчёта, и в ссылку не едет */
 const mixOpen=keep('mixOpen',new Set());
-/* 07.12: галочки по сегменту руководителя проставлены при первом открытии настроек в сессии (переживает перезапуск скрипта) */
-const segPre=keep('segPre',{done:false});
+
 /* «← Назад»: юниты отчёта до переходов, не больше 10 (механика HRBP HUB).
    Состояние показа, как expanded: в ссылку не едет — по ссылке открывается
    юнит, а не история того, как к нему пришли. */
@@ -60,8 +59,10 @@ function urlParams(){
   if(S.hcType==='all')p.set('hc','all');
   /* свой набор типов численности (поставка 61) — списком через «|» */
   if(S.hcType==='set'&&S.hcSet&&S.hcSet.length){p.set('hc','set');p.set('hct',S.hcSet.join('|'))}
-  /* набор метрик едет в ссылке скрытыми ключами: пустой параметр = показано всё */
-  if(S.hiddenMetrics&&S.hiddenMetrics.length)p.set('hide',S.hiddenMetrics.join(','));
+  /* набор метрик едет в ссылке скрытыми ключами: пустой параметр = показано всё. 07.12-б: по умолчанию бывает набор сегмента —
+     в ссылку идёт любой набор, отличный от умолчания, в том числе «всё» (hide= пустым), иначе ссылка вернула бы сегмент */
+  const hk=h=>(h||[]).slice().sort().join(',');
+  if(hk(S.hiddenMetrics)!==hk(D.DEFAULT_STATE.hiddenMetrics))p.set('hide',(S.hiddenMetrics||[]).join(','));
   /* Срез состава и оси конструктора — в ссылку: «покажи грейды у женщин» это
      ровно то, что пересылают друг другу, а собирать его заново руками у
      получателя ссылки нет причин. Дефолтные значения не пишем: параметры,
@@ -506,10 +507,6 @@ function openSetup(){
   }
   DRAFT={unit:S.unit,paint:S.paint,itSeg:S.itSeg,staffType:S.staffType,hcType:S.hcType,hcSet:(S.hcSet||[]).slice(),
     hiddenMetrics:(S.hiddenMetrics||[]).slice()};
-  /* 07.12 (описание владельца): при первом открытии в сессии — галочки по сегменту руководителя (пресет «По вашему сегменту»),
-     если свой набор ещё не выбран (ссылка с hide=… главнее). Только черновик окна: отчёт меняется после «Применить» */
-  if(!segPre.done&&D.SEG&&!DRAFT.hiddenMetrics.length)DRAFT.hiddenMetrics=D.hiddenForPreset('seg');
-  segPre.done=true;
   HCDD=false;
   UT={q:'',open:{}};
   $('#utQ').value='';
@@ -1084,7 +1081,8 @@ on(document,'click',e=>{
      только юнит, нажатие ничего не меняло. Теперь и юнит — по умолчанию (тот, что открывается без фильтра юнита) */
   /* 12.11, п. 3: сброс возвращает и все галочки блока «Метрики» (вместе с графиками AI); применяется той же «Применить» */
   if(t.closest('#btnReset')&&DRAFT){DRAFT.paint='all';DRAFT.itSeg='all';DRAFT.staffType='all';DRAFT.hcType='active';DRAFT.hcSet=[];
-    DRAFT.hiddenMetrics=[];
+    /* 07.12-б: сброс — к набору по умолчанию (у руководителя с сегментом — его метрики, иначе все) */
+    DRAFT.hiddenMetrics=D.DEFAULT_STATE.hiddenMetrics.slice();
     DRAFT.unit=defUnit();UT={q:'',open:{}};$('#utQ').value='';
     paintOpts();utCenter();return}
   if(t.closest('#btnLink')){

@@ -198,3 +198,8 @@ NULL скалярного подзапроса обнулял meta); чарт �
 
 Проверки: smoke 0 FAIL; `--single` 670 КиБ из 680; week_sql → week_dataset → week.cjs → week_browser; segment_dataset,
 segment_browser; review_sql → review.cjs → review_browser; single_*, header_reveal — PASS. Раздельная поставка не изменена.
+
+**07.12-б (решение владельца):** метрики сегмента — набор по умолчанию при входе: `DEFAULT_STATE.hiddenMetrics =
+hiddenForPreset('seg')`; в Proteus выбор пользователя дальше живёт в `STORE.S`, как раньше. Ссылка пишет любой набор, отличный
+от умолчания (в т. ч. «всё» — `hide=` пустым); «Сбросить фильтры» возвращает к умолчанию. Предзаполнение только окна настроек
+снято. `segment_browser.py` переписан под это поведение.

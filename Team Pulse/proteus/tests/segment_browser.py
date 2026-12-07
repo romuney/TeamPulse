@@ -1,5 +1,6 @@
-"""Segment checkboxes in «Настрой свой дашборд» → «Метрики» (owner's decision 07.12: only the settings draft is prefilled,
-the report changes after «Применить»). Uses chart rows from review.cjs (REVIEW_BROWSER_ROWS) with meta.seg added.
+"""Segment metrics (owner's decision 07.12-б): at login the segment's metrics are on and the rest are off; in «Настрой свой
+дашборд» → «Метрики» the user can take «Всё», «По вашему сегменту» or any own set. Uses chart rows from review.cjs
+(REVIEW_BROWSER_ROWS) with meta.seg added.
 usage: python segment_browser.py rows.json
 """
 from pathlib import Path
@@ -42,21 +43,26 @@ try:
             return pg, errs
         on = lambda pg: sorted(pg.locator('#metricPick [data-mtoggle].on').evaluate_all('es=>es.map(e=>e.dataset.mtoggle)'))
         allk = lambda pg: sorted(pg.locator('#metricPick [data-mtoggle]').evaluate_all('es=>es.map(e=>e.dataset.mtoggle)'))
-        # 1. segment: first opening — only suggested (known keys) checked; locked ones stay on (disabled); preset highlighted
+        # 1. segment: at login only the segment's known keys are on (hc_total is locked: always on, not a toggle)
         pg, errs = open_page('seg')
-        cards0 = pg.locator('#view').inner_text()
+        assert 'hide=' not in pg.url
         pg.locator('#btnSetup').click()
-        assert on(pg) == ['ai_penetration', 'hire', 'turnover_y'], on(pg)        # hc_total is locked: always on, not a toggle
+        assert on(pg) == ['ai_penetration', 'hire', 'turnover_y'], on(pg)
         assert pg.locator('#optPreset .opt.on').inner_text() == 'По вашему сегменту'
         assert 'Руководитель IT среднего звена' in pg.locator('#metricCount').inner_text()
-        # close without applying: the report is unchanged; reopening keeps the current (applied) set — no second prefill
-        pg.keyboard.press('Escape'); pg.wait_for_timeout(100)
-        assert 'hide=' not in pg.url and pg.locator('#view').inner_text() == cards0
+        # «Всё» + Apply: everything on, the link keeps it (hide= empty) and a reload of that link stays on «всё»
+        pg.locator('#optPreset [data-mpreset="all"]').click(); pg.locator('#btnApply').click(); pg.wait_for_timeout(200)
+        assert 'hide=&' in pg.url + '&', pg.url
+        url = pg.url; pg.goto(url); pg.locator('#btnSetup').click()
+        assert on(pg) == allk(pg), 'link with «всё» does not fall back to the segment'
+        # own set: segment + one more metric by hand
+        pg.locator('#optPreset [data-mpreset="seg"]').click(); pg.locator('[data-mtoggle="turnover_m"]').click()
+        pg.locator('#btnApply').click(); pg.wait_for_timeout(200)
         pg.locator('#btnSetup').click()
-        assert on(pg) == allk(pg), 'second opening in the session does not prefill again'
-        # apply the segment preset by hand: the report follows («Применить»)
-        pg.locator('#optPreset [data-mpreset="seg"]').click(); pg.locator('#btnApply').click(); pg.wait_for_timeout(200)
-        assert 'hide=' in pg.url
+        assert on(pg) == ['ai_penetration', 'hire', 'turnover_m', 'turnover_y'], on(pg)
+        # «Сбросить» returns to the default — the segment set
+        pg.locator('#btnReset').click()
+        assert on(pg) == ['ai_penetration', 'hire', 'turnover_y'], on(pg)
         assert not errs, errs; pg.close()
         # 2. a saved link with its own set (hide=…) wins over the segment
         pg, errs = open_page('seg', '&hide=hire')
@@ -70,7 +76,7 @@ try:
             assert on(pg) == allk(pg) and pg.locator('#optPreset [data-mpreset="seg"]').count() == 0, name
             assert not errs, (name, errs); pg.close()
         b.close()
-    print('PASS: segment metrics — first settings opening prefilled (known keys, locked untouched), report unchanged until '
-          'Apply, no second prefill, saved link wins, empty / unknown / absent segment as before')
+    print('PASS: segment metrics on at login (known keys, locked untouched), «Всё» / segment / own set via settings and the '
+          'link, reset back to the segment, saved link wins, empty / unknown / absent segment as before')
 finally:
     srv.shutdown(); srv.server_close()
