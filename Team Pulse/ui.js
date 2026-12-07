@@ -106,7 +106,7 @@ function bindTips(){
   /* подсказка элемента в фокусе (data-tipfocus) не гаснет, когда мышь уходит с элементов: после прокрутки фокусом браузер шлёт
      mouseleave/mousemove сам; гаснет по уходу фокуса (focusout) */
   on(document,'mouseleave',()=>{if(!held())hideTip()},true);
-  /* 24.11 («Ревью», заголовки «% > / % <»): у элемента с data-tipfocus подсказка открывается и по клавиатурному фокусу, и по
+  /* 24.11 («Ревью», заголовки долей; с 07.12 — текстом): у элемента с data-tipfocus подсказка открывается и по клавиатурному фокусу, и по
      касанию (тап фокусирует и кликает — клик такую подсказку показывает, а не прячет). Признак — по выбору элемента: у
      остальных подсказок отчёта поведение прежнее (только наведение) */
   const atEl=t=>{const b=t.getBoundingClientRect();showTip(t,b.left+b.width/2,b.top)};
@@ -1206,10 +1206,15 @@ function ratingTable(o){
     rows=rows.slice(0,o.top).concat([restRow]).concat(restRow.exp&&restRow.open?rest.map(r=>Object.assign({sub:1},r)):[]);
   }
   const tree=!!(restRow&&restRow.exp);
+  /* 07.12 (задание «В работу», п. 1): заливка — по числу людей в клетке на ОДНОЙ шкале всей таблицы (0 — максимум клетки
+     таблицы), а не долей внутри строки: одинаковые числа — одинаковый цвет в любой строке. Максимум — по всем строкам выборки,
+     и скрытым под «Остальными», и самой строке «Остальные»: раскрытие не меняет цвет показанных клеток. Итого не красится.
+     Доли справа не красятся (проценты с людьми на одной шкале не смешиваем). Пустая клетка (0) — без заливки, как раньше */
+  const hmax=Math.max(0,...o.rows.concat(restRow?[restRow]:[]).map(r=>Math.max(0,...r.cells)));
   function scoreCell(row,n,score){
-    if(row.total||!n||!row.n)return '<td>'+D.fmtInt(n)+'</td>';
-    const share=n/row.n;
-    return '<td class="mx-cell" style="background:'+G.heat(share)+';color:'+G.heatInk(share)+'"'+
+    if(row.total||!n||!row.n||!hmax)return '<td>'+D.fmtInt(n)+'</td>';
+    const share=n/row.n, k=n/hmax;
+    return '<td class="mx-cell" style="background:'+G.heat(k)+';color:'+G.heatInk(k)+'"'+
       tipAttr({title:row.name+' · '+D.REVIEW_SCALE[score],
         rows:[{label:'Человек',value:D.fmtInt(n)},{label:'Доля от eligible строки',value:D.fmtNum('pct',100*share)}]})+
       '>'+D.fmtInt(n)+'</td>';
@@ -1221,16 +1226,14 @@ function ratingTable(o){
   const trCls=r=>r.total?' class="total top"':r===restRow&&tree?' class="urow" data-btexp="'+esc(r.exp)+'"'+
     tipAttr({title:'Остальные',text:r.open?'Клик — свернуть.':'Кликни, чтобы посмотреть остальные.'}):r.sub?' class="lvl2"':'';
   const S=D.REVIEW_SCALE, q=s=>'«'+s+'»';
-  const cmpTh=(sign,title,a,b,aria)=>'<th class="rv-cmp-h" tabindex="0" data-tipfocus aria-label="'+esc(aria)+'"'+pctTip(title,a,b)+'>'+
-    '<span class="rv-cmp">%&nbsp;'+esc(sign)+'&nbsp;'+scoreMark(2,{tip:false,alt:'Хорошо'})+'</span></th>';
   const pctTip=(title,a,b)=>tipAttr({title:title,text:'100 × eligible-сотрудники строки с финальной оценкой '+q(S[a])+' или '+q(S[b])+
     ' / все eligible-сотрудники этой строки, включая сотрудников без финальной оценки. При нулевой базе — прочерк.'});
   return '<div class="mx-wrap"><table class="ptable dense review-matrix'+(o.wide?' rv-wide':'')+'" lang="ru"><colgroup>'+'<col>'.repeat(10)+'</colgroup><thead><tr><th class="txt" aria-label="'+esc(o.title)+'"></th><th'+tipAttr({title:'Все eligible',text:'Все eligible-сотрудники строки — и с финальной оценкой, и без неё. База обеих долей.'})+'>Eligible</th><th>Без оценки</th>'+
     S.map((name,i)=>'<th class="rv-h"'+tipAttr({title:name})+'>'+scoreMark(i,{tip:false})+'</th>').join('')+
-    /* 24.11 (задание «В работу», п. 3): доли — коротко относительно оценки «Хорошо»: «% <» и «% >» со значком «Хорошо» (alt
-       «Хорошо»); прежние названия («% есть над чем поработать и ниже», «% огней и выше») и формула — в подсказке, она же по фокусу
-       и касанию (data-tipfocus); для чтения с экрана — aria-label словами. Порядок колонок прежний: сначала «ниже», потом «выше» */
-    cmpTh('<',RV_LOW,0,1,'Процент сотрудников с оценкой ниже «Хорошо»')+cmpTh('>',RV_HIGH,3,4,'Процент сотрудников с оценкой выше «Хорошо»')+'</tr></thead><tbody>'+
+    /* 07.12 (задание «В работу», п. 2): заголовки долей — снова текстом (переносятся), формула — в подсказке; «% < / % >» со
+       значком «Хорошо» сняты. Порядок прежний: сначала нижняя группа, потом верхняя */
+    '<th class="rv-pct-h" tabindex="0" data-tipfocus'+pctTip(RV_LOW,0,1)+'>'+esc(RV_LOW)+'</th>'+
+    '<th class="rv-pct-h" tabindex="0" data-tipfocus'+pctTip(RV_HIGH,3,4)+'>'+esc(RV_HIGH)+'</th></tr></thead><tbody>'+
     [total].concat(rows).map(r=>'<tr'+trCls(r)+'><td class="txt">'+label(r)+'</td><td>'+D.fmtNumber(r.n)+'</td><td>'+D.fmtNumber(r.missing)+'</td>'+
       r.cells.map((n,i)=>scoreCell(r,n,i)).join('')+'<td>'+D.fmtNum('pct',r.low)+'</td><td>'+D.fmtNum('pct',r.high)+'</td></tr>').join('')+
     '</tbody></table></div>';

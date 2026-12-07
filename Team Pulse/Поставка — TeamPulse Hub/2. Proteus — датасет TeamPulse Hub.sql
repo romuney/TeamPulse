@@ -519,6 +519,19 @@ WITH
              ',"dt":"', cxdd, '","schema":"hub-2","enc":"a1","cuts":["paint","it","staff"', if(has(tupleElement({{ FV }}, 4), '∅'), '', ',"act"'), ']',
              ',"mk":"{% for m in M %}{{ m[0] }}{% if not loop.last %},{% endif %}{% endfor %}"',
              ',"rv":', toJSONString(ifNull((SELECT mx_val FROM prod_proteus.teampulse_hub_review_test WHERE mx_key = 'rvmeta' LIMIT 1), '')),
+             {#- 07.12 (описание владельца, ноутбук 04.12): сегмент руководителя — юнит, где текущий логин руководитель
+                 (teampulse_hub_unit.head_login); их несколько — юнит по умолчанию (scope), если он среди них, иначе верхний по
+                 уровню. Сегмент, описание и рекомендованные метрики (ключи дашборда через запятую) — для галочек «Настрой свой
+                 дашборд». Не руководитель или пусто — пустые строки: отчёт как раньше. Подзапрос без строк — NULL: без ifNull он обнулил
+                 бы всю строку meta #}
+             ',"seg":', ifNull((SELECT concat('{"u":', toJSONString(sg.1), ',"s":', toJSONString(sg.2), ',"sd":', toJSONString(sg.3),
+                                       ',"m":', toJSONString(sg.4), '}')
+                         FROM (SELECT tuple(ifNull(unit_rk, ''), ifNull(toString(segment), ''), ifNull(toString(segment_desc), ''),
+                                            ifNull(toString(suggested_metrics), '')) AS sg
+                               FROM prod_proteus.teampulse_hub_unit
+                               WHERE lowerUTF8(trimBoth(ifNull(toString(head_login), ''))) = {{ me() }} AND {{ me() }} != ''
+                               ORDER BY ifNull(unit_rk, '') = cxs DESC, toInt32(ifNull(unit_lvl, 0)), ifNull(unit_rk, '')
+                               LIMIT 1)), '{"u":"","s":"","sd":"","m":""}'),
              ',"req":', toJSONString({{ qa(unit_req) }}),
              ',"paint":', toJSONString({{ qa(F['paint']) }}),
              ',"it":', toJSONString({{ qa(F['it']) }}),

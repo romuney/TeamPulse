@@ -699,6 +699,8 @@ function renderBlock(S,expanded,mixOpen,view){
       /* поставка 99: окно чисел вкладки — один раз здесь, а не в каждой строке (у структуры — состояния на сегодня) */
       /* поставка 106: у AI — недели, без сравнения с прошлым годом */
       (b.key==='structure'?'':b.key==='review'?reviewWin(ctx.lp):b.key==='ai'?' · <b>последние '+D.AI_NW+' недель</b>':b.key==='monitor'&&S.subTab==='activity'&&S.monPer==='w'?' · <b>последние '+D.MW_N+' недель</b>, Пн–Вс':' · <b>'+esc(D.CNT_NAME)+'</b>'+(D.CNT_ON?' (доли — '+esc(D.PER_NAME)+')':'')+' против того же периода '+D.YEAR_PREV),
+    /* 07.12: правый элемент шапки панели (мониторинг: «Месяц | Неделя») — в раскладке под-вкладок .panel-h */
+    tabs:mod.panelEnd?mod.panelEnd(S):'',
     body:body,bodyCls:'st-on',foot:true});
 
   return h+'</div>';

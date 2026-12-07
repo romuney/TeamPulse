@@ -1,0 +1,14 @@
+DROP TABLE IF EXISTS unit_head_segmentation;
+create table unit_head_segmentation as
+
+select 
+    uhs.*, 
+    priority_segment as segment, 
+    priority_segment_desc as segment_desc,
+    --tpm.is_top_management,  is_top_functional, is_middle_it, is_middle_ops, is_middle_corporate, is_line_it, is_line_ops, is_line_corporate, --is_support_it, is_support_ops, is_support_corporate
+    --total_segments, tpm.priority_segment_team_size, 
+    sm.block_id_array suggested_metrics
+from unit_head_structure uhs 
+left join usr_cross_data.team_pulse_manager_segments tpm on uhs.leader_mdm_employee_rk = tpm.mdm_employee_rk
+left join usr_cross_data.team_pulse_segment_metrics sm on tpm.priority_segment = sm.segment
+where 1=1

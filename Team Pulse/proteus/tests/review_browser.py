@@ -44,6 +44,9 @@ try:
             who=page.locator('.review-screen').inner_text()
             assert 'Что с оценкой у eligible' in who and 'Остальные результаты' not in who
             assert 'Шесть групп' not in who and 'а не по пропуску оценки прошлого года' not in who # 26.11: note removed entirely
+            # 07.12, п. 5: text on the blue eligible segment is white, on the grey one — dark
+            seg=page.locator('.review-screen .shbar span').evaluate_all('es=>es.map(e=>[getComputedStyle(e).color,e.style.background])')
+            assert seg and seg[0][0]=='rgb(255, 255, 255)' and all(c!='rgb(255, 255, 255)' for c,_ in seg[1:]),seg
             assert page.locator('.review-screen .bt-cap').filter(has_text='Что с оценкой у eligible').locator('b').inner_text()=='11'
             # Chapter head states facts only.
             assert head()=='В ревью '+str(year)+' оцениваем 11 из 13 человек'
@@ -85,10 +88,10 @@ try:
             assert page.locator('.review-matrix a').count()==0
             # Percent headers explain the eligible denominator via the shared tooltip.
             headers=page.locator('.review-matrix').first.locator('th')
-            # 24.11: «% < [Хорошо]», «% > [Хорошо]»; former names in the shared tooltip, also on keyboard focus.
-            assert ' '.join(headers.nth(8).inner_text().split())=='% <' and ' '.join(headers.last.inner_text().split())=='% >'
-            assert headers.nth(8).locator('img').get_attribute('alt')=='Хорошо' and headers.last.locator('img').get_attribute('alt')=='Хорошо'
-            assert headers.last.get_attribute('aria-label')=='Процент сотрудников с оценкой выше «Хорошо»'
+            # share headers and their tooltips
+            # 07.12: share headers in words (wrap allowed), tooltip with the formula also on keyboard focus
+            assert ' '.join(headers.nth(8).inner_text().replace('-\n','').split()).replace('- ','')=='% есть над чем поработать и ниже'
+            assert ' '.join(headers.last.inner_text().split())=='% огней и выше' and headers.last.locator('img').count()==0
             headers.last.focus();page.wait_for_timeout(100)
             assert page.locator('div.tip.on').count()==1 and page.locator('div.tip.on').inner_text().startswith('% огней и выше')
             page.keyboard.press('Shift+Tab');page.wait_for_timeout(100)
@@ -97,7 +100,7 @@ try:
             # Rating icons: one per scale point in headers, transitions and first ratings; all decoded, alt = number + name.
             icons=page.locator('.review-screen img.rv-ico')
             assert icons.count()>=15,icons.count()
-            assert page.evaluate("[...document.querySelectorAll('.review-screen img.rv-ico')].every(i=>i.complete&&i.naturalWidth>0&&(window.TPDATA.REVIEW_SCALE.includes(i.alt)||i.alt==='Хорошо')&&i.getBoundingClientRect().width===i.getBoundingClientRect().height)")
+            assert page.evaluate("[...document.querySelectorAll('.review-screen img.rv-ico')].every(i=>i.complete&&i.naturalWidth>0&&window.TPDATA.REVIEW_SCALE.includes(i.alt)&&i.getBoundingClientRect().width===i.getBoundingClientRect().height)")
             assert headers.nth(3).locator('img').get_attribute('alt')=='не соответствует ожиданиям'
             assert headers.nth(7).locator('img').get_attribute('alt')=='звезда'
             # Checklist 12: tooltips only via data-tip, never the native title attribute (smoke cannot see this tab on mocks).
@@ -114,6 +117,14 @@ try:
             unit=left.locator('tr.urow').filter(has_text='Отдел 22')
             grade=right.locator('.review-matrix').first
             assert left.is_visible() and unit.locator('td').nth(1).inner_text()=='1'
+            # 07.12, п. 3: units table — Eligible (people) and four shares of the unit's eligible; «Без оценки» with %
+            hd=[' '.join(t.split()) for t in left.locator('thead th').all_inner_texts()]
+            assert [h.split(' ', 1)[0] if h.startswith('ПОДРАЗДЕЛЕНИЕ') else h for h in hd][1:]==[
+                'ELIGIBLE','% ЕСТЬ НАД ЧЕМ ПОРАБОТАТЬ','% ХОРОШО','% ОГНЕЙ И ВЫШЕ','БЕЗ ОЦЕНКИ'] or \
+                [h.lower() for h in hd][1:]==['eligible','% есть над чем поработать','% хорошо','% огней и выше','без оценки'],hd
+            tot=[' '.join(t.split()) for t in left.locator('tr.total td').all_inner_texts()]
+            assert tot[1]=='11' and all(x.endswith('%') for x in tot[2:]),tot   # 1 of 11 «есть над чем поработать», … «без оценки» 3/11
+            assert tot[5]=='27,3%',tot
             if width==1440:
                 assert left.bounding_box()['x']<right.bounding_box()['x']
                 # 24.11: wide panel (units collapsed) — blocks in one column (27.11: +1 — the gradient legend leads the tables stack), one left edge and one width, nothing overflows.

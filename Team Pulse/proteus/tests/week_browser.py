@@ -32,6 +32,11 @@ try:
             month_head = right.locator('.st-head h3').inner_text()
             pg.locator('[data-monper="w"]').click(); pg.wait_for_timeout(200)
             assert 'mper=w' in pg.url and pg.locator('[data-monper="w"]').get_attribute('aria-pressed') == 'true'
+            # 07.12, п. 4: the switch lives in the right panel header (.panel-h), to the right of the title, no overlap
+            ph = right.locator('.panel-h').first
+            assert ph.locator('.mon-per-sw [data-monper]').count() == 2
+            sb, tb = ph.locator('.mon-per-sw').bounding_box(), ph.locator('.h-txt').bounding_box()
+            assert sb['x'] >= tb['x'] + tb['width'] - 1 or sb['y'] >= tb['y'] + tb['height'] - 1, (sb, tb)
             txt = ' '.join(right.inner_text().split())  # numbers are kept with nbsp by richText
             assert re.search(r'Неделя 09\.11–15\.11: недоработка — 2 чел', ' '.join(right.locator('.st-head h3').inner_text().split())), txt[:300]
             assert 'последние 16 недель' in txt and 'Неделя к неделе не сравнивается' in txt and 'Недель без данных: 1' in txt, txt[:400]

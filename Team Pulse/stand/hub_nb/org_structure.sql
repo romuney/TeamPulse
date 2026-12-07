@@ -32,8 +32,11 @@ GROUP BY
 SELECT prep.*
     , uhs.leader_login -- логин руководителя
     , uhs.leader_full_nm -- имя руководителя
+    , uhs.segment
+    , uhs.segment_desc
+    , uhs.suggested_metrics
 FROM prep
-LEFT JOIN unit_head_structure uhs
+LEFT JOIN unit_head_segmentation uhs
     ON prep.mng_unit_rk = uhs.management_unit_rk AND prep.report_month = uhs.report_month
 
 

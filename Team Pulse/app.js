@@ -36,6 +36,8 @@ const expanded=keep('expanded',new Set());    /* раскрытые узлы в 
 /* раскрытые стримы в двухуровневой разбивке состава. Живёт рядом с expanded и
    по той же причине: это состояние показа, а не отчёта, и в ссылку не едет */
 const mixOpen=keep('mixOpen',new Set());
+/* 07.12: галочки по сегменту руководителя проставлены при первом открытии настроек в сессии (переживает перезапуск скрипта) */
+const segPre=keep('segPre',{done:false});
 /* «← Назад»: юниты отчёта до переходов, не больше 10 (механика HRBP HUB).
    Состояние показа, как expanded: в ссылку не едет — по ссылке открывается
    юнит, а не история того, как к нему пришли. */
@@ -504,6 +506,10 @@ function openSetup(){
   }
   DRAFT={unit:S.unit,paint:S.paint,itSeg:S.itSeg,staffType:S.staffType,hcType:S.hcType,hcSet:(S.hcSet||[]).slice(),
     hiddenMetrics:(S.hiddenMetrics||[]).slice()};
+  /* 07.12 (описание владельца): при первом открытии в сессии — галочки по сегменту руководителя (пресет «По вашему сегменту»),
+     если свой набор ещё не выбран (ссылка с hide=… главнее). Только черновик окна: отчёт меняется после «Применить» */
+  if(!segPre.done&&D.SEG&&!DRAFT.hiddenMetrics.length)DRAFT.hiddenMetrics=D.hiddenForPreset('seg');
+  segPre.done=true;
   HCDD=false;
   UT={q:'',open:{}};
   $('#utQ').value='';
@@ -691,7 +697,9 @@ function metricOpts(){
       '<div class="mpick-l">'+items+ai+'</div></div>';
   }).join('');
   const hidB=D.BLOCKS.length-D.visibleBlocks(DRAFT).length;
-  $('#metricCount').innerHTML='Выбрано <b>'+D.visibleCount(DRAFT)+'</b> из '+D.SHOWN.length+' метрик'+
+  /* 07.12: откуда галочки — сегмент руководителя (пока стоит его пресет) */
+  const segNote=cur==='seg'&&D.SEG?'Отмечены метрики для вашего сегмента: <b>'+esc(D.SEG.desc||D.SEG.segment)+'</b>. ':'';
+  $('#metricCount').innerHTML=segNote+'Выбрано <b>'+D.visibleCount(DRAFT)+'</b> из '+D.SHOWN.length+' метрик'+
     (cur?'':' — свой набор')+'. Отключённые пропадут из One-pager, карточек и таблиц; графики в блоках останутся.'+
     (hidB?' Скрыто блоков: <b>'+hidB+'</b> — они уйдут и из меню слева.':'');
 }

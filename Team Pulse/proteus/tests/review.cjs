@@ -42,10 +42,14 @@ const U=context.window.TPUI,html=U.ratingTable({title:'Грейд',kind:'grade',
 assert(html.includes('33,3%'));assert(html.includes('66,7%'));assert(!html.includes('<a '));assert(html.includes('Все eligible'));
 // Headers stay one line (delivery 117): short labels, full wording in the shared tooltip.
 // 23.11: rating groups named in words, the scale codes never shown (headers, tooltips, alt, fallback text).
-// 24.11: share headers «% < [Хорошо]» then «% > [Хорошо]»; former names and formula in the tooltip; aria-label in words.
-const lowAt=html.indexOf('aria-label="Процент сотрудников с оценкой ниже «Хорошо»"'),highAt=html.indexOf('aria-label="Процент сотрудников с оценкой выше «Хорошо»"');
-assert(lowAt>0&&highAt>lowAt,'share headers in order');
-assert(html.includes('%&nbsp;&lt;&nbsp;')&&html.includes('%&nbsp;&gt;&nbsp;')&&(html.match(/data-tipfocus/g)||[]).length===2);
+// 07.12: share headers in words again (low group first), formula in the tooltip, focusable for the keyboard tooltip.
+assert(html.indexOf('>% есть над чем поработать и ниже</th>')>0&&html.indexOf('>% огней и выше</th>')>html.indexOf('>% есть над чем поработать и ниже</th>'),'share headers in order');
+assert(!html.includes('%&nbsp;&lt;')&&!html.includes('alt="Хорошо"')&&(html.match(/class="rv-pct-h" tabindex="0" data-tipfocus/g)||[]).length===2);
+// 07.12: heat scale is shared by the whole table (people count / table max), not per row: equal numbers, equal colour.
+{const t=U.ratingTable({title:'x',kind:'grade',rows:[{name:'A',n:10,missing:0,cells:[0,2,8,0,0]},{name:'B',n:100,missing:0,cells:[2,2,96,0,0]}]});
+ const col=n=>[...t.matchAll(/<td class="mx-cell" style="background:([^;]+);[^>]*>(\d+)</g)].filter(m=>m[2]===String(n)).map(m=>m[1]);
+ assert(col(2).length===3&&new Set(col(2)).size===1,'2 people — one colour in both rows');
+}
 assert(html.includes('% есть над чем поработать и ниже')&&html.includes('% огней и выше')); // tooltip titles (escaped inside data-tip)
 assert(html.includes('«огонь» или «звезда»')&&html.includes('«не соответствует ожиданиям» или «есть над чем поработать»'));
 assert(!/0–1|3–4|\b[0-4] — |\([0-4]\)/.test(html),'no rating codes in the table markup');
@@ -61,9 +65,8 @@ D.REVIEW_SCALE.forEach((name,i)=>{
   assert(src.startsWith('data:image/webp;base64,')&&m.includes('src="'+src+'"'),'icon '+i);
   assert(m.includes('alt="'+name+'"')&&m.includes('width="24" height="24"')&&!m.includes(i+' — '),'alt/size '+i);
   assert(iconHtml.includes(src),'header icon '+i);
-  if(i===2)assert((iconHtml.match(/alt="Хорошо"/g)||[]).length===2,'«Хорошо» icon in both share headers');
 });
-assert.equal((iconHtml.match(/<img class="rv-ico"/g)||[]).length,7); // five scale headers + «Хорошо» in two share headers
+assert.equal((iconHtml.match(/<img class="rv-ico"/g)||[]).length,5); // five scale headers (share headers are text since 07.12)
 assert(iconHtml.includes('33,3%')&&iconHtml.includes('66,7%'));
 // Specializations: top 10 by eligible count (ties keep source order), the rest behind the shared expandable row.
 const spec=Array.from({length:13},(_,i)=>{const n=[5,9,9,1,7,3,3,8,2,6,4,1,2][i],cells=[0,0,n-1,0,0];
@@ -84,5 +87,9 @@ assert.deepEqual([...ten.matchAll(/<td class="txt">([^<]+)/g)].map(m=>m[1]),['И
 assert.equal(spec.map(r=>r.name).join(),'S0,S1,S2,S3,S4,S5,S6,S7,S8,S9,S10,S11,S12'); // display only: source rows untouched
 assert(U.ratingTable({title:'x',kind:'tenure',rows:spec,wide:true}).includes('review-matrix rv-wide')&&!html.includes('rv-wide')); // 2.5:1 grid only where asked
 assert(!U.ratingLegend().match(/\b[0-4] — /)&&U.ratingLegend().includes('звезда'));
+{const scaled=U.ratingTable({title:'x',kind:'spec',rows:spec,top:10,restKey:'rest:rvsp',restOpen:false}),
+   opened=U.ratingTable({title:'x',kind:'spec',rows:spec,top:10,restKey:'rest:rvsp',restOpen:true});
+ const first=h=>h.split('<span class="row-body">S1<')[1].split('</tr>')[0];
+ assert.equal(first(scaled),first(opened),'opening hidden rows does not recolour shown cells');}
 if(process.env.REVIEW_BROWSER_ROWS)fs.writeFileSync(process.env.REVIEW_BROWSER_ROWS,JSON.stringify(rows));
 console.log('PASS: SQL aggregate fixture -> real adapter -> eligible denominator, history categories, filters/units, empty/unavailable/error, null vs zero, display rounding, escaping and plain labels, rating icons with text fallback, specialization top-10 with expandable rest');

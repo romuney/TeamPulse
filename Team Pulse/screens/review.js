@@ -11,7 +11,7 @@ function who(r){
      теми же фильтрами (eligible + не eligible), eligible не растягивается на всю ширину. eligible > общей и пустая выборка сюда не
      доходят: reviewFromMix отдаёт ошибку или пустое состояние; реальный ноль — карточка «0 чел» и пустая часть полосы */
   return SC.split('Общая численность и eligible','всего '+D.fmtInt(c.all)+' чел · eligible — часть общей численности',
-      [{name:'Eligible-численность',n:c.eligible,bg:G.C_REVIEW},{name:'Не eligible',n:c.all-c.eligible,bg:'var(--pt-na)'}],
+      [{name:'Eligible-численность',n:c.eligible,bg:G.C_REVIEW,dk:true /* 07.12, п. 5: на синем — белый текст */},{name:'Не eligible',n:c.all-c.eligible,bg:'var(--pt-na)'}],
       'Человек','чел',{of:'общей численности',empty:'Нет сотрудников под выбранными фильтрами.'})+
     U.reviewNote('Eligible — сотрудники, включённые в оцениваемую популяцию на текущую дату. Общая численность здесь — все сотрудники текущего кадрового снимка под выбранными фильтрами.')+
     (!c.eligible?U.empty('Нет eligible-сотрудников','В выбранной численности нет сотрудников, включённых в ревью.'):
@@ -56,22 +56,32 @@ function how(r,ctx){
     .map(x=>group(x[0],'',U.ratingTable(Object.assign({title:x[0],kind:x[1],rows:x[2],wide:x[1]!=='grade'},x[3]||{}))));
   /* 27.11 (задание «В работу», п. 3): шкала заливки — над таблицами: у трёх таблиц смысл и шкала одни (доля среди eligible
      строки), поэтому одна легенда над всей группой — первой в стопке таблиц, к первой таблице ближе, чем таблицы друг к другу */
-  const key='<div class="mx-foot rv-heat-key">'+U.heatLegend()+'<span class="tbl-note">В клетке — сотрудники с этой оценкой, цвет — их доля среди eligible строки. '+
+  /* 07.12 (п. 1): шкала заливки — по числу людей, своя у каждой таблицы, общая для всех её строк */
+  const key='<div class="mx-foot rv-heat-key">'+U.heatLegend()+'<span class="tbl-note">В клетке — сотрудники с этой оценкой; чем больше людей, тем темнее. Шкала общая для всех строк таблицы. '+
     'Обе доли справа — тоже от всех eligible строки, включая сотрудников без оценки.</span></div>';
   return U.btStack(blocks)+U.btStack([key].concat(tables),'rv-tables');
 }
-const counts=[
-  ['eligible','Eligible','Сотрудники, включённые в оцениваемую популяцию.'],
-  ['rated','Оценены','Сотрудники с финальной оценкой за год.'],
-  ['up','Улучшили','Текущая оценка выше прошлогодней.'],
-  ['down','Ухудшили','Текущая оценка ниже прошлогодней.'],
-  ['first','Впервые','Первая финальная оценка по доступной истории.']
-];
+/* 07.12 (задание «В работу», п. 3): таблица подразделений — Eligible (люди) и четыре доли от eligible подразделения под
+   фильтрами: «есть над чем поработать» — ровно эта оценка (без «и ниже»), «хорошо» — оценка «хорошо, продолжай в том же
+   духе», «огней и выше» — огонь и звезда, «без оценки» — eligible без текущей финальной оценки. Доли в 100% не складываются:
+   «не соответствует ожиданиям» ни в одну не входит (так в задании). Eligible ноль — прочерк, не 0% */
+const pctOf=(n,d)=>d.c.eligible?100*n/d.c.eligible:null, pf=v=>D.fmtNum('pct',v), S5=D.REVIEW_SCALE;
+const NA_E='Eligible-сотрудников нет — долю не считаем.';
+const unitCols=[
+  {k:'eligible',name:'Eligible',tip:'Сотрудники, включённые в оцениваемую популяцию, человек.',val:d=>d.c.eligible},
+  {k:'r1',name:'% есть над чем поработать',tip:'Доля eligible-сотрудников подразделения с оценкой «'+S5[1]+'».',val:d=>pctOf(d.s[1],d)},
+  {k:'r2',name:'% хорошо',tip:'Доля eligible-сотрудников подразделения с оценкой «'+S5[2]+'».',val:d=>pctOf(d.s[2],d)},
+  {k:'r34',name:'% огней и выше',tip:'Доля eligible-сотрудников подразделения с оценкой «'+S5[3]+'» или «'+S5[4]+'».',val:d=>pctOf(d.s[3]+d.s[4],d)},
+  {k:'miss',name:'Без оценки',tip:'Доля eligible-сотрудников подразделения без текущей финальной оценки.',val:d=>pctOf(d.c.missing,d)}
+].map((c,i)=>i?Object.assign(c,{pct:true,fmt:pf,na:NA_E}):c);
 SC.blocks.review={subTabs:tabs,defaultSub:'who',
-  cols:counts.map(([k,name,tip])=>({k,name,tip,val:c=>c[k]})),
+  cols:unitCols,
   data(lp){
     const r=D.reviewData(lp);
-    return r.state==='ready'||r.state==='empty'?r.c:null;
+    if(!(r.state==='ready'||r.state==='empty'))return null;
+    /* люди по оценкам — из распределения по грейду: оно раскладывает всех eligible строки (проверяет reviewFromMix) */
+    const s=[0,0,0,0,0];(r.gr||[]).forEach(x=>x.cells.forEach((n,i)=>{s[i]+=n}));
+    return {c:r.c,s:s};
   },
   title(sub){return tabs.find(t=>t[0]===sub)[1]},
   view(ctx){

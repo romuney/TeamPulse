@@ -2872,10 +2872,9 @@ mark.hl{background:var(--act-line);color:var(--act-ink);border-radius:2px;paddin
 .rv-arr{color:var(--muted)}
 .rv-na{display:inline-flex;align-items:center;justify-content:center;width:24px;font-size:var(--fs-cap);color:var(--muted)}
 .legend.rv-legend .sw .rv-ico{width:20px;height:20px}
-/* 24.11: заголовки долей «% < [Хорошо]» и «% > [Хорошо]» — знак и значок на одной линии, по правому краю, как числа колонки */
-.rv-cmp{display:inline-flex;align-items:center;justify-content:flex-end;gap:var(--s1);white-space:nowrap;font-size:var(--fs-cap);color:var(--ink2)}
-.ptable.review-matrix th.rv-cmp-h{cursor:help}
-.ptable.review-matrix th.rv-cmp-h:focus-visible{outline:2px solid var(--act);outline-offset:-2px}
+/* 07.12: заголовки долей — текстом, с подсказкой формулы по наведению и фокусу */
+.ptable.review-matrix th.rv-pct-h{cursor:help}
+.ptable.review-matrix th.rv-pct-h:focus-visible{outline:2px solid var(--act);outline-offset:-2px}
 /* 24.11 (задание «В работу», п. 2): на широкой панели общее правило ставит элементы стопки парами (.st-main>.bt-stack — сетка
    в 2 колонки, разрезы одного вопроса). У «Ревью» это разносило легенду и переходы, грейд и стаж, а грейд не влезал в половину.
    Здесь стопки — всегда одна колонка, каждый блок не шире 960 px, как таблица без полос в «Движении» (.bt-group.spm): все блоки
@@ -2888,6 +2887,10 @@ mark.hl{background:var(--act-line);color:var(--act-ink);border-radius:2px;paddin
 
 /* 26.11: мониторинг «Месяц | Неделя» — общий переключатель .opts.tight над вкладкой, пояснение окна рядом */
 .mon-per{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s3) var(--s6);margin:0 0 var(--s6)}
+/* 07.12: переключатель — справа в .panel-h (как под-вкладки), не сжимается и не налезает на заголовок */
+.panel-h .mon-per-sw{margin-left:auto;flex:0 0 auto;flex-wrap:nowrap}
+/* заголовок рядом с ним сжимается (подпись переносится), а не выталкивает переключатель на вторую строку; совсем узко — перенос */
+.panel-h:has(>.mon-per-sw) .h-txt{flex:1 1 200px}
 .mon-per .tbl-note{margin-top:0}
 
 </style>
@@ -3669,6 +3672,18 @@ const METRIC_PRESETS=[
 {key:'hiring',name:'Найм',keys:['hc_active','hc_total','hire','vac_open','vac_closed','time_to_fill','hire_plan','junior_share','internal_share']},
 {key:'min',name:'Минимум',keys:['hc_active','hc_total','turnover_m','regret']}
 ];
+
+/* 07.12 (описание владельца, ноутбук 04.12): метрики по сегменту руководителя — пресет «По вашему сегменту». Ключи — из
+   teampulse_hub_unit.suggested_metrics юнита, где текущий логин руководитель (датасет, meta.seg); неизвестные ключи
+   отбрасываются, обязательные метрики не скрываются никогда. Сегмента или ключей нет — пресета нет, всё как раньше.
+   Пресет только проставляет галочки в окне настроек (решение владельца 07.12): отчёт меняется после «Применить». */
+const SEG=(function(){
+  const g=REAL&&REAL.seg;
+  if(!g||!g.segment)return null;
+  const keys=g.metrics.map(k=>String(k).replace(/[\[\]{}"'\s]/g,'')).filter(k=>METRIC_BY_KEY[k]);
+  return keys.length?{unit:g.unit,segment:g.segment,desc:g.desc,keys:keys}:null;
+})();
+if(SEG)METRIC_PRESETS.unshift({key:'seg',name:'По вашему сегменту',keys:SEG.keys});
 
 function hiddenSet(S){
   const h=(S&&S.hiddenMetrics)||[];
@@ -6884,7 +6899,7 @@ function reviewData(lp){
   return reviewFromMix(mx,REAL.reviewVersion);
 }
 
-window.TPDATA={monWeekly,MW_N,REVIEW_SCALE,reviewData,reviewFromMix,REAL,bandN,MONTH_ABBR_GEN,MONTH_DAT,YEAR_START_EXT,WIN_FROM,WIN_TO,WIN_START,winSum,ASOF,PARTIAL,ASOF_LABEL,MATURING,matures,
+window.TPDATA={SEG,monWeekly,MW_N,REVIEW_SCALE,reviewData,reviewFromMix,REAL,bandN,MONTH_ABBR_GEN,MONTH_DAT,YEAR_START_EXT,WIN_FROM,WIN_TO,WIN_START,winSum,ASOF,PARTIAL,ASOF_LABEL,MATURING,matures,
   SHOWN,OFF_SUBS,CLOSED_ONLY,closedOnly,lastIdx,PART_FLOW,partFlow,VERIFIED,VERIFIED_TIP,MISMATCH,MISMATCH_TIP,DIM,isStub,isDev,devStage,devPlan,DEV_PLAN,DEV_STAGES,PLAN_NOW,planCount,AUD_LABEL,kidsOf,defOf,unitsInScope,UNIT_WORDS,rowsOf,directNA,MIX_DIMS,MIX_BY_KEY,MIX_GROUPS,MIX_GROUP_COLOR,dimColor,GRADE_BY_SEN,MIX_LINKS,
   mixParts,mixCats,mixTree,bound,PICK,draftCount,mixMatrix,mixWeights,mixJoint,roundParts,roundMatrix,otherParts,
   PROF,SLICE_MAX,sliceable,sliceParse,sliceLabel,sliceShare,sliceGroups,aggregateSlice,lastValSlice,avgAge,HQ_LIGHT,HQN,hqLeaves,hqLight,HIRE_KINDS,hireKinds,monData,monKpi,monJudged,monCover,yoyMove,perSum,MPW,FLOW,SPM_FSM,MON_WEEKS,MON_MONTHS,
@@ -8497,7 +8512,7 @@ function bindTips(){
   /* подсказка элемента в фокусе (data-tipfocus) не гаснет, когда мышь уходит с элементов: после прокрутки фокусом браузер шлёт
      mouseleave/mousemove сам; гаснет по уходу фокуса (focusout) */
   on(document,'mouseleave',()=>{if(!held())hideTip()},true);
-  /* 24.11 («Ревью», заголовки «% > / % <»): у элемента с data-tipfocus подсказка открывается и по клавиатурному фокусу, и по
+  /* 24.11 («Ревью», заголовки долей; с 07.12 — текстом): у элемента с data-tipfocus подсказка открывается и по клавиатурному фокусу, и по
      касанию (тап фокусирует и кликает — клик такую подсказку показывает, а не прячет). Признак — по выбору элемента: у
      остальных подсказок отчёта поведение прежнее (только наведение) */
   const atEl=t=>{const b=t.getBoundingClientRect();showTip(t,b.left+b.width/2,b.top)};
@@ -9597,10 +9612,15 @@ function ratingTable(o){
     rows=rows.slice(0,o.top).concat([restRow]).concat(restRow.exp&&restRow.open?rest.map(r=>Object.assign({sub:1},r)):[]);
   }
   const tree=!!(restRow&&restRow.exp);
+  /* 07.12 (задание «В работу», п. 1): заливка — по числу людей в клетке на ОДНОЙ шкале всей таблицы (0 — максимум клетки
+     таблицы), а не долей внутри строки: одинаковые числа — одинаковый цвет в любой строке. Максимум — по всем строкам выборки,
+     и скрытым под «Остальными», и самой строке «Остальные»: раскрытие не меняет цвет показанных клеток. Итого не красится.
+     Доли справа не красятся (проценты с людьми на одной шкале не смешиваем). Пустая клетка (0) — без заливки, как раньше */
+  const hmax=Math.max(0,...o.rows.concat(restRow?[restRow]:[]).map(r=>Math.max(0,...r.cells)));
   function scoreCell(row,n,score){
-    if(row.total||!n||!row.n)return '<td>'+D.fmtInt(n)+'</td>';
-    const share=n/row.n;
-    return '<td class="mx-cell" style="background:'+G.heat(share)+';color:'+G.heatInk(share)+'"'+
+    if(row.total||!n||!row.n||!hmax)return '<td>'+D.fmtInt(n)+'</td>';
+    const share=n/row.n, k=n/hmax;
+    return '<td class="mx-cell" style="background:'+G.heat(k)+';color:'+G.heatInk(k)+'"'+
       tipAttr({title:row.name+' · '+D.REVIEW_SCALE[score],
         rows:[{label:'Человек',value:D.fmtInt(n)},{label:'Доля от eligible строки',value:D.fmtNum('pct',100*share)}]})+
       '>'+D.fmtInt(n)+'</td>';
@@ -9612,16 +9632,14 @@ function ratingTable(o){
   const trCls=r=>r.total?' class="total top"':r===restRow&&tree?' class="urow" data-btexp="'+esc(r.exp)+'"'+
     tipAttr({title:'Остальные',text:r.open?'Клик — свернуть.':'Кликни, чтобы посмотреть остальные.'}):r.sub?' class="lvl2"':'';
   const S=D.REVIEW_SCALE, q=s=>'«'+s+'»';
-  const cmpTh=(sign,title,a,b,aria)=>'<th class="rv-cmp-h" tabindex="0" data-tipfocus aria-label="'+esc(aria)+'"'+pctTip(title,a,b)+'>'+
-    '<span class="rv-cmp">%&nbsp;'+esc(sign)+'&nbsp;'+scoreMark(2,{tip:false,alt:'Хорошо'})+'</span></th>';
   const pctTip=(title,a,b)=>tipAttr({title:title,text:'100 × eligible-сотрудники строки с финальной оценкой '+q(S[a])+' или '+q(S[b])+
     ' / все eligible-сотрудники этой строки, включая сотрудников без финальной оценки. При нулевой базе — прочерк.'});
   return '<div class="mx-wrap"><table class="ptable dense review-matrix'+(o.wide?' rv-wide':'')+'" lang="ru"><colgroup>'+'<col>'.repeat(10)+'</colgroup><thead><tr><th class="txt" aria-label="'+esc(o.title)+'"></th><th'+tipAttr({title:'Все eligible',text:'Все eligible-сотрудники строки — и с финальной оценкой, и без неё. База обеих долей.'})+'>Eligible</th><th>Без оценки</th>'+
     S.map((name,i)=>'<th class="rv-h"'+tipAttr({title:name})+'>'+scoreMark(i,{tip:false})+'</th>').join('')+
-    /* 24.11 (задание «В работу», п. 3): доли — коротко относительно оценки «Хорошо»: «% <» и «% >» со значком «Хорошо» (alt
-       «Хорошо»); прежние названия («% есть над чем поработать и ниже», «% огней и выше») и формула — в подсказке, она же по фокусу
-       и касанию (data-tipfocus); для чтения с экрана — aria-label словами. Порядок колонок прежний: сначала «ниже», потом «выше» */
-    cmpTh('<',RV_LOW,0,1,'Процент сотрудников с оценкой ниже «Хорошо»')+cmpTh('>',RV_HIGH,3,4,'Процент сотрудников с оценкой выше «Хорошо»')+'</tr></thead><tbody>'+
+    /* 07.12 (задание «В работу», п. 2): заголовки долей — снова текстом (переносятся), формула — в подсказке; «% < / % >» со
+       значком «Хорошо» сняты. Порядок прежний: сначала нижняя группа, потом верхняя */
+    '<th class="rv-pct-h" tabindex="0" data-tipfocus'+pctTip(RV_LOW,0,1)+'>'+esc(RV_LOW)+'</th>'+
+    '<th class="rv-pct-h" tabindex="0" data-tipfocus'+pctTip(RV_HIGH,3,4)+'>'+esc(RV_HIGH)+'</th></tr></thead><tbody>'+
     [total].concat(rows).map(r=>'<tr'+trCls(r)+'><td class="txt">'+label(r)+'</td><td>'+D.fmtNumber(r.n)+'</td><td>'+D.fmtNumber(r.missing)+'</td>'+
       r.cells.map((n,i)=>scoreCell(r,n,i)).join('')+'<td>'+D.fmtNum('pct',r.low)+'</td><td>'+D.fmtNum('pct',r.high)+'</td></tr>').join('')+
     '</tbody></table></div>';
@@ -12340,6 +12358,8 @@ function renderBlock(S,expanded,mixOpen,view){
       /* поставка 99: окно чисел вкладки — один раз здесь, а не в каждой строке (у структуры — состояния на сегодня) */
       /* поставка 106: у AI — недели, без сравнения с прошлым годом */
       (b.key==='structure'?'':b.key==='review'?reviewWin(ctx.lp):b.key==='ai'?' · <b>последние '+D.AI_NW+' недель</b>':b.key==='monitor'&&S.subTab==='activity'&&S.monPer==='w'?' · <b>последние '+D.MW_N+' недель</b>, Пн–Вс':' · <b>'+esc(D.CNT_NAME)+'</b>'+(D.CNT_ON?' (доли — '+esc(D.PER_NAME)+')':'')+' против того же периода '+D.YEAR_PREV),
+    /* 07.12: правый элемент шапки панели (мониторинг: «Месяц | Неделя») — в раскладке под-вкладок .panel-h */
+    tabs:mod.panelEnd?mod.panelEnd(S):'',
     body:body,bodyCls:'st-on',foot:true});
 
   return h+'</div>';
@@ -13367,7 +13387,15 @@ const MON_COLS=[
     {k:'over',name:'Переработчики',per:'за '+D.PER_MON,tip:'Активность выше нормы в последнем месяце данных, человек.',val:cv('over'),share:true,wtip:'Активность выше нормы в последней закрытой неделе, человек.'},
     /* 28.10, п. 2: в таблице подразделений — только численность, недоработка и переработка (Толк и динамика сняты) */
 ];
+/* 07.12 (п. 4): «Месяц | Неделя» — тот же .opts.tight и те же обработчики (data-monper), но в шапке правой панели справа:
+   _block.js передаёт его в U.panel как правый элемент .panel-h (раскладка под-вкладок: заголовок слева, перенос на узком) */
+function perSwitch(W){
+  return '<div class="opts tight mon-per-sw" role="group" aria-label="Периодичность мониторинга">'+
+    [['m','Месяц'],['w','Неделя']].map(x=>'<button class="opt'+((x[0]==='w')===W?' on':'')+'" data-monper="'+x[0]+'" aria-pressed="'+
+      ((x[0]==='w')===W)+'">'+x[1]+'</button>').join('')+'</div>';
+}
 SC.blocks.monitor={
+  panelEnd(S){return (S.subTab||'activity')==='activity'?perSwitch(S.monPer==='w'):''},
   /* 27.10-в, п. 4: ревью скрыто до следующего релиза (D.OFF_SUBS) */
   /* 06.11: шаг «По неделям» (поставка 104) снят вместе с недельной витриной — источник недель ещё не готов */
   subTabs:[['activity','Рабочая активность'],['review','Ревью']].filter(t=>!D.OFF_SUBS.has('monitor.'+t[0])),
@@ -13405,10 +13433,9 @@ SC.blocks.monitor={
        умолчанию месяц; выбор — S.monPer (в ссылке «mper=w»). Неделя — D.monWeekly: те же графики, таблица и состав по
        последней закрытой неделе; сравнения неделя к неделе нет (правила нет) — сказано под переключателем */
     const W=ctx.S&&ctx.S.monPer==='w';
-    const sw='<div class="mon-per"><div class="opts tight" role="group" aria-label="Периодичность мониторинга">'+
-      [['m','Месяц'],['w','Неделя']].map(x=>'<button class="opt'+((x[0]==='w')===W?' on':'')+'" data-monper="'+x[0]+'" aria-pressed="'+
-        ((x[0]==='w')===W)+'">'+x[1]+'</button>').join('')+'</div>'+
-      (W?'<span class="tbl-note">Неделя к неделе не сравнивается.</span>':'')+'</div>';
+    /* 07.12 (задание «В работу», п. 4): сам переключатель — в шапке панели (.panel-h, справа: panelEnd ниже); в теле — только
+       пояснение недельного режима */
+    const sw=W?'<div class="mon-per"><span class="tbl-note">Неделя к неделе не сравнивается.</span></div>':'';
     if(W){
       const wd=D.monWeekly(ctx.lp);
       if(!wd)return sw+U.empty('Нет недельных данных','Мониторинг по неделям ещё не загружен в отчёт. Месяцы — в переключателе выше.');
@@ -13729,13 +13756,14 @@ const wk=u=>u.week?' · неделя '+u.week:' · за неделю';
 /* 07.11 (AI-итерация, п. 2): доля частей целого — горизонтальная полоса с карточками, как «Пол» и «Возраст» в «Структуре»
    (без среза по клику); пусто — строка «нет данных» вместо полосы */
 const AI_NO='var(--pt-na)';
-/* 27.11: тот же паттерн — eligible-численность в «Ревью» (SC.split): o.empty — текст пустого состояния, o.of — от чего доля в карточке */
+/* 27.11: тот же паттерн — eligible-численность в «Ревью» (SC.split): o.empty — текст пустого состояния, o.of — от чего доля в карточке.
+   07.12: x.dk — тёмный (синий) фон куска: подпись на нём белая; без dk — чёрная (серый фон) */
 function split(cap,sub,parts,unit,word,o){
   o=o||{};
   const tot=parts.reduce((a,x)=>a+(x.n||0),0);
   if(!tot)return '<section class="pf-s">'+U.pfHead(cap,esc(sub),U.icoFor(cap))+'<div class="tbl-note">'+esc(o.empty||'Нет данных за неделю.')+'</div></section>';
   return '<section class="pf-s">'+U.pfHead(cap,esc(sub),U.icoFor(cap))+
-    U.shareBar({static:true,names:true,unit:unit,segs:parts.map((x,i)=>({id:'a'+i,name:x.name,n:x.n,bg:x.bg}))})+
+    U.shareBar({static:true,names:true,unit:unit,segs:parts.map((x,i)=>({id:'a'+i,name:x.name,n:x.n,bg:x.bg,dk:!!x.dk}))})+
     U.shareCards({static:true,cards:parts.map((x,i)=>({id:'a'+i,name:x.name,n:x.n,unit:word,bg:x.bg,
       sub:'<b>'+P1(x.n/tot*100)+'</b> от '+(o.of||(unit==='Сообщений'?'всех сообщений':'всех'))}))})+'</section>';
 }
@@ -13874,7 +13902,8 @@ function what(u){
   const I=D.fmtInt;
   const cls={};u.dev.forEach(d=>d.tasks.forEach(t=>{cls[t.name]=(cls[t.name]||0)+t.value}));
   const clsItems=Object.keys(cls).map(k=>({name:k,value:cls[k]})).sort((a,b)=>b.value-a.value);
-  return split('Воронка сообщений','инструменты разработчика · всего '+I(u.msgs)+wk(u),[{name:'Классифицированы',n:u.cls,bg:G.C_AI},
+  return split('Воронка сообщений','инструменты разработчика · всего '+I(u.msgs)+wk(u),/* 07.12 (задание «В работу», п. 5): подпись на синем куске — белая (dk), на сером — чёрная (по умолчанию) */
+    [{name:'Классифицированы',n:u.cls,bg:G.C_AI,dk:true},
       {name:'Не классифицированы',n:Math.max(0,u.msgs-u.cls),bg:AI_NO}],'Сообщений','сообщ.')+
     U.btStack([bars('Классификация сообщений','классифицированные сообщения по задачам',clsItems,'Сообщений',{totUnit:' сообщ.'})])+
     '<div class="tbl-note">Классифицированные и не классифицированные в сумме дают все сообщения; классы — только у классифицированных.</div>';
@@ -13940,7 +13969,7 @@ function who(r){
      теми же фильтрами (eligible + не eligible), eligible не растягивается на всю ширину. eligible > общей и пустая выборка сюда не
      доходят: reviewFromMix отдаёт ошибку или пустое состояние; реальный ноль — карточка «0 чел» и пустая часть полосы */
   return SC.split('Общая численность и eligible','всего '+D.fmtInt(c.all)+' чел · eligible — часть общей численности',
-      [{name:'Eligible-численность',n:c.eligible,bg:G.C_REVIEW},{name:'Не eligible',n:c.all-c.eligible,bg:'var(--pt-na)'}],
+      [{name:'Eligible-численность',n:c.eligible,bg:G.C_REVIEW,dk:true /* 07.12, п. 5: на синем — белый текст */},{name:'Не eligible',n:c.all-c.eligible,bg:'var(--pt-na)'}],
       'Человек','чел',{of:'общей численности',empty:'Нет сотрудников под выбранными фильтрами.'})+
     U.reviewNote('Eligible — сотрудники, включённые в оцениваемую популяцию на текущую дату. Общая численность здесь — все сотрудники текущего кадрового снимка под выбранными фильтрами.')+
     (!c.eligible?U.empty('Нет eligible-сотрудников','В выбранной численности нет сотрудников, включённых в ревью.'):
@@ -13985,22 +14014,32 @@ function how(r,ctx){
     .map(x=>group(x[0],'',U.ratingTable(Object.assign({title:x[0],kind:x[1],rows:x[2],wide:x[1]!=='grade'},x[3]||{}))));
   /* 27.11 (задание «В работу», п. 3): шкала заливки — над таблицами: у трёх таблиц смысл и шкала одни (доля среди eligible
      строки), поэтому одна легенда над всей группой — первой в стопке таблиц, к первой таблице ближе, чем таблицы друг к другу */
-  const key='<div class="mx-foot rv-heat-key">'+U.heatLegend()+'<span class="tbl-note">В клетке — сотрудники с этой оценкой, цвет — их доля среди eligible строки. '+
+  /* 07.12 (п. 1): шкала заливки — по числу людей, своя у каждой таблицы, общая для всех её строк */
+  const key='<div class="mx-foot rv-heat-key">'+U.heatLegend()+'<span class="tbl-note">В клетке — сотрудники с этой оценкой; чем больше людей, тем темнее. Шкала общая для всех строк таблицы. '+
     'Обе доли справа — тоже от всех eligible строки, включая сотрудников без оценки.</span></div>';
   return U.btStack(blocks)+U.btStack([key].concat(tables),'rv-tables');
 }
-const counts=[
-  ['eligible','Eligible','Сотрудники, включённые в оцениваемую популяцию.'],
-  ['rated','Оценены','Сотрудники с финальной оценкой за год.'],
-  ['up','Улучшили','Текущая оценка выше прошлогодней.'],
-  ['down','Ухудшили','Текущая оценка ниже прошлогодней.'],
-  ['first','Впервые','Первая финальная оценка по доступной истории.']
-];
+/* 07.12 (задание «В работу», п. 3): таблица подразделений — Eligible (люди) и четыре доли от eligible подразделения под
+   фильтрами: «есть над чем поработать» — ровно эта оценка (без «и ниже»), «хорошо» — оценка «хорошо, продолжай в том же
+   духе», «огней и выше» — огонь и звезда, «без оценки» — eligible без текущей финальной оценки. Доли в 100% не складываются:
+   «не соответствует ожиданиям» ни в одну не входит (так в задании). Eligible ноль — прочерк, не 0% */
+const pctOf=(n,d)=>d.c.eligible?100*n/d.c.eligible:null, pf=v=>D.fmtNum('pct',v), S5=D.REVIEW_SCALE;
+const NA_E='Eligible-сотрудников нет — долю не считаем.';
+const unitCols=[
+  {k:'eligible',name:'Eligible',tip:'Сотрудники, включённые в оцениваемую популяцию, человек.',val:d=>d.c.eligible},
+  {k:'r1',name:'% есть над чем поработать',tip:'Доля eligible-сотрудников подразделения с оценкой «'+S5[1]+'».',val:d=>pctOf(d.s[1],d)},
+  {k:'r2',name:'% хорошо',tip:'Доля eligible-сотрудников подразделения с оценкой «'+S5[2]+'».',val:d=>pctOf(d.s[2],d)},
+  {k:'r34',name:'% огней и выше',tip:'Доля eligible-сотрудников подразделения с оценкой «'+S5[3]+'» или «'+S5[4]+'».',val:d=>pctOf(d.s[3]+d.s[4],d)},
+  {k:'miss',name:'Без оценки',tip:'Доля eligible-сотрудников подразделения без текущей финальной оценки.',val:d=>pctOf(d.c.missing,d)}
+].map((c,i)=>i?Object.assign(c,{pct:true,fmt:pf,na:NA_E}):c);
 SC.blocks.review={subTabs:tabs,defaultSub:'who',
-  cols:counts.map(([k,name,tip])=>({k,name,tip,val:c=>c[k]})),
+  cols:unitCols,
   data(lp){
     const r=D.reviewData(lp);
-    return r.state==='ready'||r.state==='empty'?r.c:null;
+    if(!(r.state==='ready'||r.state==='empty'))return null;
+    /* люди по оценкам — из распределения по грейду: оно раскладывает всех eligible строки (проверяет reviewFromMix) */
+    const s=[0,0,0,0,0];(r.gr||[]).forEach(x=>x.cells.forEach((n,i)=>{s[i]+=n}));
+    return {c:r.c,s:s};
   },
   title(sub){return tabs.find(t=>t[0]===sub)[1]},
   view(ctx){
@@ -14447,6 +14486,8 @@ const expanded=keep('expanded',new Set());    /* раскрытые узлы в 
 /* раскрытые стримы в двухуровневой разбивке состава. Живёт рядом с expanded и
    по той же причине: это состояние показа, а не отчёта, и в ссылку не едет */
 const mixOpen=keep('mixOpen',new Set());
+/* 07.12: галочки по сегменту руководителя проставлены при первом открытии настроек в сессии (переживает перезапуск скрипта) */
+const segPre=keep('segPre',{done:false});
 /* «← Назад»: юниты отчёта до переходов, не больше 10 (механика HRBP HUB).
    Состояние показа, как expanded: в ссылку не едет — по ссылке открывается
    юнит, а не история того, как к нему пришли. */
@@ -14915,6 +14956,10 @@ function openSetup(){
   }
   DRAFT={unit:S.unit,paint:S.paint,itSeg:S.itSeg,staffType:S.staffType,hcType:S.hcType,hcSet:(S.hcSet||[]).slice(),
     hiddenMetrics:(S.hiddenMetrics||[]).slice()};
+  /* 07.12 (описание владельца): при первом открытии в сессии — галочки по сегменту руководителя (пресет «По вашему сегменту»),
+     если свой набор ещё не выбран (ссылка с hide=… главнее). Только черновик окна: отчёт меняется после «Применить» */
+  if(!segPre.done&&D.SEG&&!DRAFT.hiddenMetrics.length)DRAFT.hiddenMetrics=D.hiddenForPreset('seg');
+  segPre.done=true;
   HCDD=false;
   UT={q:'',open:{}};
   $('#utQ').value='';
@@ -15102,7 +15147,9 @@ function metricOpts(){
       '<div class="mpick-l">'+items+ai+'</div></div>';
   }).join('');
   const hidB=D.BLOCKS.length-D.visibleBlocks(DRAFT).length;
-  $('#metricCount').innerHTML='Выбрано <b>'+D.visibleCount(DRAFT)+'</b> из '+D.SHOWN.length+' метрик'+
+  /* 07.12: откуда галочки — сегмент руководителя (пока стоит его пресет) */
+  const segNote=cur==='seg'&&D.SEG?'Отмечены метрики для вашего сегмента: <b>'+esc(D.SEG.desc||D.SEG.segment)+'</b>. ':'';
+  $('#metricCount').innerHTML=segNote+'Выбрано <b>'+D.visibleCount(DRAFT)+'</b> из '+D.SHOWN.length+' метрик'+
     (cur?'':' — свой набор')+'. Отключённые пропадут из One-pager, карточек и таблиц; графики в блоках останутся.'+
     (hidB?' Скрыто блоков: <b>'+hidB+'</b> — они уйдут и из меню слева.':'');
 }

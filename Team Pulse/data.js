@@ -643,6 +643,18 @@ const METRIC_PRESETS=[
 {key:'min',name:'Минимум',keys:['hc_active','hc_total','turnover_m','regret']}
 ];
 
+/* 07.12 (описание владельца, ноутбук 04.12): метрики по сегменту руководителя — пресет «По вашему сегменту». Ключи — из
+   teampulse_hub_unit.suggested_metrics юнита, где текущий логин руководитель (датасет, meta.seg); неизвестные ключи
+   отбрасываются, обязательные метрики не скрываются никогда. Сегмента или ключей нет — пресета нет, всё как раньше.
+   Пресет только проставляет галочки в окне настроек (решение владельца 07.12): отчёт меняется после «Применить». */
+const SEG=(function(){
+  const g=REAL&&REAL.seg;
+  if(!g||!g.segment)return null;
+  const keys=g.metrics.map(k=>String(k).replace(/[\[\]{}"'\s]/g,'')).filter(k=>METRIC_BY_KEY[k]);
+  return keys.length?{unit:g.unit,segment:g.segment,desc:g.desc,keys:keys}:null;
+})();
+if(SEG)METRIC_PRESETS.unshift({key:'seg',name:'По вашему сегменту',keys:SEG.keys});
+
 function hiddenSet(S){
   const h=(S&&S.hiddenMetrics)||[];
   return h instanceof Set?h:new Set(h);
@@ -3857,7 +3869,7 @@ function reviewData(lp){
   return reviewFromMix(mx,REAL.reviewVersion);
 }
 
-window.TPDATA={monWeekly,MW_N,REVIEW_SCALE,reviewData,reviewFromMix,REAL,bandN,MONTH_ABBR_GEN,MONTH_DAT,YEAR_START_EXT,WIN_FROM,WIN_TO,WIN_START,winSum,ASOF,PARTIAL,ASOF_LABEL,MATURING,matures,
+window.TPDATA={SEG,monWeekly,MW_N,REVIEW_SCALE,reviewData,reviewFromMix,REAL,bandN,MONTH_ABBR_GEN,MONTH_DAT,YEAR_START_EXT,WIN_FROM,WIN_TO,WIN_START,winSum,ASOF,PARTIAL,ASOF_LABEL,MATURING,matures,
   SHOWN,OFF_SUBS,CLOSED_ONLY,closedOnly,lastIdx,PART_FLOW,partFlow,VERIFIED,VERIFIED_TIP,MISMATCH,MISMATCH_TIP,DIM,isStub,isDev,devStage,devPlan,DEV_PLAN,DEV_STAGES,PLAN_NOW,planCount,AUD_LABEL,kidsOf,defOf,unitsInScope,UNIT_WORDS,rowsOf,directNA,MIX_DIMS,MIX_BY_KEY,MIX_GROUPS,MIX_GROUP_COLOR,dimColor,GRADE_BY_SEN,MIX_LINKS,
   mixParts,mixCats,mixTree,bound,PICK,draftCount,mixMatrix,mixWeights,mixJoint,roundParts,roundMatrix,otherParts,
   PROF,SLICE_MAX,sliceable,sliceParse,sliceLabel,sliceShare,sliceGroups,aggregateSlice,lastValSlice,avgAge,HQ_LIGHT,HQN,hqLeaves,hqLight,HIRE_KINDS,hireKinds,monData,monKpi,monJudged,monCover,yoyMove,perSum,MPW,FLOW,SPM_FSM,MON_WEEKS,MON_MONTHS,

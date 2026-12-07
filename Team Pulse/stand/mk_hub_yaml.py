@@ -26,7 +26,9 @@ STEPS = (1, 2, 3, 5, 6)       # правка 4 (уровень перевода 
 WHOLE = {'EXEC build_all_metrics': 'exec_build_all_metrics.py', 'org_structure': 'org_structure.sql',
          'with_office_traffic': 'with_office_traffic.sql',
          # 27.10, поставка 71 (Адель, «TeamPulse_Hub_27.10»): мониторинг по дням и заявки T-роста — её параграфы
-         'with_performance': 'with_performance.sql', 'with_TRost': 'with_TRost.sql'}
+         'with_performance': 'with_performance.sql', 'with_TRost': 'with_TRost.sql',
+         # 04.12 (ноутбук владельца «TeamPulse_Hub_12_04_2»): ожидание всех источников, а не одной таблицы
+         'step1: tables_wait': 'step1_tables_wait.py', 'step2: Проверка готовности таблиц через DAL': 'step2_dal.py'}
 
 EXTRA = {
     'build_all_metrics': [
@@ -109,6 +111,9 @@ PLAN = [('new', 'TeamPulse Hub — что собирает ноутбук', 'md'
         0, ('new', 'Схема', 'md', 'scheme.md'),
         2, 3, 4, 5, 6,
         ('new', 'unit_head_structure', 'gp', 'unit_head_structure.sql'),
+        # 04.12 (ноутбук владельца): сегмент руководителя юнита и метрики сегмента — unit_head_segmentation; её читают
+        # org_structure и «hub · 3» (teampulse_hub_unit: segment, segment_desc, suggested_metrics)
+        ('new', 'head-SEGMENT', 'gp', 'head_segment.sql'),
         7, 14, 15,
         ('new', 'office_traffic', 'gp', 'office_traffic.sql'),
         # поставка 71: заявки T-роста — rost_info (по заявке), with_TRost (к людям), structure_x_rost (к структуре)

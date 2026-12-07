@@ -75,13 +75,14 @@ const wk=u=>u.week?' · неделя '+u.week:' · за неделю';
 /* 07.11 (AI-итерация, п. 2): доля частей целого — горизонтальная полоса с карточками, как «Пол» и «Возраст» в «Структуре»
    (без среза по клику); пусто — строка «нет данных» вместо полосы */
 const AI_NO='var(--pt-na)';
-/* 27.11: тот же паттерн — eligible-численность в «Ревью» (SC.split): o.empty — текст пустого состояния, o.of — от чего доля в карточке */
+/* 27.11: тот же паттерн — eligible-численность в «Ревью» (SC.split): o.empty — текст пустого состояния, o.of — от чего доля в карточке.
+   07.12: x.dk — тёмный (синий) фон куска: подпись на нём белая; без dk — чёрная (серый фон) */
 function split(cap,sub,parts,unit,word,o){
   o=o||{};
   const tot=parts.reduce((a,x)=>a+(x.n||0),0);
   if(!tot)return '<section class="pf-s">'+U.pfHead(cap,esc(sub),U.icoFor(cap))+'<div class="tbl-note">'+esc(o.empty||'Нет данных за неделю.')+'</div></section>';
   return '<section class="pf-s">'+U.pfHead(cap,esc(sub),U.icoFor(cap))+
-    U.shareBar({static:true,names:true,unit:unit,segs:parts.map((x,i)=>({id:'a'+i,name:x.name,n:x.n,bg:x.bg}))})+
+    U.shareBar({static:true,names:true,unit:unit,segs:parts.map((x,i)=>({id:'a'+i,name:x.name,n:x.n,bg:x.bg,dk:!!x.dk}))})+
     U.shareCards({static:true,cards:parts.map((x,i)=>({id:'a'+i,name:x.name,n:x.n,unit:word,bg:x.bg,
       sub:'<b>'+P1(x.n/tot*100)+'</b> от '+(o.of||(unit==='Сообщений'?'всех сообщений':'всех'))}))})+'</section>';
 }
@@ -220,7 +221,8 @@ function what(u){
   const I=D.fmtInt;
   const cls={};u.dev.forEach(d=>d.tasks.forEach(t=>{cls[t.name]=(cls[t.name]||0)+t.value}));
   const clsItems=Object.keys(cls).map(k=>({name:k,value:cls[k]})).sort((a,b)=>b.value-a.value);
-  return split('Воронка сообщений','инструменты разработчика · всего '+I(u.msgs)+wk(u),[{name:'Классифицированы',n:u.cls,bg:G.C_AI},
+  return split('Воронка сообщений','инструменты разработчика · всего '+I(u.msgs)+wk(u),/* 07.12 (задание «В работу», п. 5): подпись на синем куске — белая (dk), на сером — чёрная (по умолчанию) */
+    [{name:'Классифицированы',n:u.cls,bg:G.C_AI,dk:true},
       {name:'Не классифицированы',n:Math.max(0,u.msgs-u.cls),bg:AI_NO}],'Сообщений','сообщ.')+
     U.btStack([bars('Классификация сообщений','классифицированные сообщения по задачам',clsItems,'Сообщений',{totUnit:' сообщ.'})])+
     '<div class="tbl-note">Классифицированные и не классифицированные в сумме дают все сообщения; классы — только у классифицированных.</div>';

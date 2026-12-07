@@ -280,7 +280,8 @@ checks.push(['минус во всех дельтах типографский, 
   A.monPer('w');const moW=A.go('monitor','activity');A.monPer('m');const moM=A.go('monitor','activity');
   const wkd=D.monWeekly(D.reportLeaves(D.DEFAULT_STATE));
   checks.push(['мониторинг: переключатель «Месяц | Неделя», недельный режим — недели, подписи недели, без сравнений',
-    D.DEFAULT_STATE.monPer==='m'&&/<div class="opts tight" role="group" aria-label="Периодичность мониторинга">/.test(moM)&&
+    /* 07.12: переключатель — в шапке правой панели (.panel-h), справа от заголовка */
+    D.DEFAULT_STATE.monPer==='m'&&/<div class="panel-h with-tabs">[\s\S]*?<div class="opts tight mon-per-sw" role="group" aria-label="Периодичность мониторинга">[\s\S]*?<\/div><\/div><div class="panel-b/.test(moM)&&
     /class="opt on" data-monper="m" aria-pressed="true">Месяц/.test(moM)&&/class="opt on" data-monper="w" aria-pressed="true">Неделя/.test(moW)&&
     !!wkd&&wkd.weekly&&wkd.weeks.length===D.MW_N&&wkd.weeks.filter(x=>x.cl).length===1&&
     /последние 16 недель/.test(moW)&&/Неделя к неделе не сравнивается/.test(moW)&&/за неделю/.test(moW)&&/Неделя \d\d\.\d\d–\d\d\.\d\d: недоработка/.test(moW)&&

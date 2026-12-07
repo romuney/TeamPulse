@@ -2,19 +2,20 @@
 -- TeamPulse Hub · 3в. Недельный мониторинг рабочего времени
 -- teampulse_hub_series_week — узел × неделя × срез: средняя длительность рабочего дня (ч), доля звонков (%),
 -- число людей в категории недели (переработка / норма / недоработка / grey).
--- Логика — мастер «Monitoring work activity (1)»: рабочий день = будни без расписания или плановый + тип дня
--- «Работа»; часы дня — reduced_duration_hour, если >7, иначе duration_hour; доля звонков — avg(звонки)/avg(часы)*100;
--- категория недели — пересчитывается из подневного performance_category по числу рабочих дней (как cte_week).
--- Исходник — параграф владельца 26.11 («TeamPulse_Hub_week.yaml»). Правки 26.11 (решения владельца):
---   1) неделя — целиком (Пн–Вс, date_trunc('week')): человек — одна строка на неделю, категория, часы и доля звонков —
---      по всем рабочим дням недели. Было: неделя на стыке месяцев делилась по месяцам — человек считался дважды,
---      часы и доля усреднялись по половинам, категория выбиралась по половине недели (стенд: PG-синтетика 29.12–04.01);
---   2) юнит и срезы человека — на конец месяца ВОСКРЕСЕНЬЯ недели; у ещё не начавшегося в данных месяца — последний
---      месяц данных (иначе текущая неделя на стыке месяцев выпадала бы до следующей сборки);
---   3) суммы вместо средних для отчёта: wt_sum / wt_n — сумма и число средних часов людей, tk_sum / tk_n — то же для
---      доли звонков. Отчёт складывает срезы фильтров и узлы и делит: среднее по людям под любыми фильтрами точно.
---      Колонки work_time_h и share_talk (средние по срезу) — как в исходнике, для чтения таблицы глазами.
--- Неделя в источнике не помечена как неполная: отчёт считает неполной неделю, чьё воскресенье позже даты данных.
+-- ИСПРАВЛЕНИЕ 04.12 (диагностика дашборда 65009: месяц 83 772 vs неделя 58 977):
+--   ~42,5 тыс. работающих имеют активность в performance_metric_d, но НЕТ записи «Работа» в табеле
+--   (mdm_employee_attendance = NULL) — их выкидывал фильтр attendance_group_nm='Работа'.
+-- Правки:
+--   1) рабочий день = будний день И (нет записи в табеле ИЛИ 'Работа') — чинит мёртвую ветку
+--      (weekday 1-5 and plan_working_day_flg is null): decode никогда не NULL, а финальное
+--      and date_type_group_nm='Работа' добивало людей без табеля;
+--   2) база недели = ПРИСУТСТВИЕ за неделю (люди с любой записью performance_metric_d за неделю)
+--      ∩ численность на конец недели (hc_total_cnt=1, как месячный отчёт) — как эталон
+--      «Мониторинг работы сотрудников» (19394, count(distinct mdm_employee_rk) по неделе);
+--      недели колеблются, неделя НЕ приравнивается к месяцу;
+--   3) категория недели — из недельного источника performance_metric_w (как месяц и мастер);
+--   4) средние (work_time, share_talk) — по рабочим дням; без рабочих дней недели → NULL
+--      (в численности есть, в средние не входит, нулевые отпускные дни не размывают).
 -- =============================================================================
 drop table if exists teampulse_hub_series_week;
 create table teampulse_hub_series_week as
@@ -24,66 +25,55 @@ with perf_d as (
         , date_trunc('week', pmd.calendar_dt)::date as report_week
         , extract(dow from pmd.calendar_dt) as weekday
         , ec.attendance_group_nm as date_type_group_nm
-        , decode(ec.attendance_group_nm, 'Работа', 1, 0) as plan_working_day_flg
         , case when pmd.reduced_duration_hour > 7 then pmd.reduced_duration_hour else pmd.duration_hour end as duration_hour_correct
         , pmd.talk_call_duration_h
-        , pmd.performance_category
-        , case
-              when pmd.performance_category in ('super_high','super_low') then '1'
-              when pmd.performance_category in ('high','low') then '2'
-              when pmd.performance_category in ('normal') then '3'
-              when pmd.performance_category in ('grey') then '4'
-          end as convert_category
     from prod_v_sse_crossdata.performance_metric_d pmd
     left join prod_v_hrmart.mdm_employee_attendance ec
         on ec.mdm_employee_rk = pmd.mdm_employee_rk and ec.attendance_dt = pmd.calendar_dt
     where pmd.calendar_dt >= date_trunc('year', current_date - interval '1 year')
 )
-, wd as (  -- рабочий день — как в мастер-мониторинге
+, wd as (  -- рабочий день: будний день И (нет записи в табеле ИЛИ 'Работа')
     select
-        mdm_employee_rk, report_week, weekday, date_type_group_nm, plan_working_day_flg,
-        duration_hour_correct, talk_call_duration_h, performance_category, convert_category,
-        (((weekday in (1,2,3,4,5) and plan_working_day_flg is null) or plan_working_day_flg = 1)
-          and date_type_group_nm = 'Работа')::int as wd_flg
+        mdm_employee_rk, report_week, duration_hour_correct, talk_call_duration_h,
+        (((weekday in (1,2,3,4,5) and date_type_group_nm is null)
+            or date_type_group_nm = 'Работа'))::int as wd_flg
     from perf_d
 )
-, cat_cnt as (  -- число рабочих дней категории за всю неделю
-    select mdm_employee_rk, report_week, performance_category, convert_category, count(*) as cnt
+, worked_week as (  -- средние человека-недели по рабочим дням
+    select
+        mdm_employee_rk
+        , report_week
+        , avg(duration_hour_correct) as work_time_avg
+        , avg(talk_call_duration_h) / nullif(avg(duration_hour_correct), 0) * 100 as share_talk
     from wd
     where wd_flg = 1
-    group by 1, 2, 3, 4
+    group by mdm_employee_rk, report_week
 )
-, cat_week as (  -- категория недели: чаще всего по рабочим дням (связка — экстремальная первая), как cte_week
-    select distinct on (mdm_employee_rk, report_week)
-        mdm_employee_rk, report_week, performance_category as cat_week
-    from cat_cnt
-    order by mdm_employee_rk, report_week, cnt desc, convert_category
-)
-, person_week as (  -- метрики человека-недели (avg/avg, как в мастере), неделя целиком
-    select
-        w.mdm_employee_rk
-        , w.report_week
-        , avg(w.duration_hour_correct) as work_time_avg
-        , avg(w.talk_call_duration_h) / nullif(avg(w.duration_hour_correct), 0) * 100 as share_talk
-        , cw.cat_week
-    from wd w
-    join cat_week cw
-        on cw.mdm_employee_rk = w.mdm_employee_rk and cw.report_week = w.report_week
-    where w.wd_flg = 1
-    group by w.mdm_employee_rk, w.report_week, cw.cat_week
+, cat_week as (  -- категория недели из недельного источника performance_metric_w (как месяц)
+    select distinct on (mdm_employee_rk, date_trunc('week', calendar_dt)::date)
+        mdm_employee_rk
+        , date_trunc('week', calendar_dt)::date as report_week
+        , performance_category as cat_week
+    from prod_v_sse_crossdata.performance_metric_w
+    where calendar_dt >= date_trunc('year', current_date - interval '1 year')
+    order by mdm_employee_rk, date_trunc('week', calendar_dt)::date, calendar_dt desc
 )
 , lm as (  -- последний месяц данных — для недели, чьё воскресенье уже в следующем месяце
     select max(report_month)::date as lm
     from all_metrics_with_performance_and_office_traffic_and_grt
     where last_row_flg = 1 and leaf_lvl > 0
 )
+, week_presence as (  -- БАЗА: человек недели = есть любая запись performance_metric_d за неделю
+    select distinct mdm_employee_rk, report_week
+    from perf_d
+)
 , people_week as (
     select
-        pw.mdm_employee_rk
-        , pw.report_week
-        , pw.work_time_avg
-        , pw.share_talk
-        , pw.cat_week
+        p.mdm_employee_rk
+        , p.report_week
+        , ww.work_time_avg
+        , ww.share_talk
+        , cw.cat_week
         , m.mng_unit_rk
         , m.leaf_lvl
         , coalesce(nullif(m.paint_cd::text, ''), '-') as paint_c
@@ -94,13 +84,18 @@ with perf_d as (
             array_to_string((ARRAY[m.lvl1_rk::text, m.lvl2_rk::text, m.lvl3_rk::text, m.lvl4_rk::text,
                                m.lvl5_rk::text, m.lvl6_rk::text, m.lvl7_rk::text, m.lvl8_rk::text,
                                m.lvl9_rk::text, m.lvl10_rk::text, m.lvl11_rk::text])[1:m.leaf_lvl], '|')) as cp
-    from person_week pw
+    from week_presence p
     cross join lm
     join all_metrics_with_performance_and_office_traffic_and_grt m
-        on m.mdm_employee_rk = pw.mdm_employee_rk
-        and m.report_month = least(date_trunc('month', pw.report_week + 6)::date, lm.lm)
+        on m.mdm_employee_rk = p.mdm_employee_rk
+        and m.report_month = least(date_trunc('month', p.report_week + 6)::date, lm.lm)
         and m.last_row_flg = 1 and m.leaf_lvl > 0
+        and coalesce(m.hc_total_cnt, 0) = 1  -- только численность (как месячный отчёт)
     left join teampulse_hub_upath u on u.unit_rk = m.mng_unit_rk::text
+    left join cat_week cw
+        on cw.mdm_employee_rk = p.mdm_employee_rk and cw.report_week = p.report_week
+    left join worked_week ww
+        on ww.mdm_employee_rk = p.mdm_employee_rk and ww.report_week = p.report_week
 )
 select e.node_rk, e.report_week, e.paint_c as paint_cd, e.it_c as it_cd, e.staff_c as staff_cd,
        e.act_c as act_cd,
@@ -111,13 +106,16 @@ select e.node_rk, e.report_week, e.paint_c as paint_cd, e.it_c as it_cd, e.staff
        count(e.work_time_avg) as wt_n,
        sum(e.share_talk) as tk_sum,
        count(e.share_talk) as tk_n,
-       sum((e.cat_week in ('super_high', 'high'))::int) as over_cnt,
-       sum((e.cat_week = 'normal')::int) as norm_cnt,
-       sum((e.cat_week in ('low', 'super_low'))::int) as under_cnt,
-       sum((e.cat_week = 'grey' or e.cat_week is null)::int) as grey_cnt
+       sum((coalesce(e.cat_week, 'grey') in ('super_high', 'high'))::int) as over_cnt,
+       sum((coalesce(e.cat_week, 'grey') = 'normal')::int) as norm_cnt,
+       sum((coalesce(e.cat_week, 'grey') in ('low', 'super_low'))::int) as under_cnt,
+       sum((coalesce(e.cat_week, 'grey') = 'grey')::int) as grey_cnt
 from (
     select x.*, unnest(string_to_array(x.cp, '|')) as node_rk
     from people_week x
 ) e
 group by 1, 2, 3, 4, 5, 6
 distributed by (node_rk);
+
+select * from teampulse_hub_series_week
+limit 100;
