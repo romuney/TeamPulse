@@ -651,7 +651,9 @@ const METRIC_PRESETS=[
 const SEG=(function(){
   const g=REAL&&REAL.seg;
   if(!g||!g.segment)return null;
-  const keys=g.metrics.map(k=>String(k).replace(/[\[\]{}"'\s]/g,'')).filter(k=>METRIC_BY_KEY[k]);
+  /* 08.12 (ТЗ segments.md, п. 4–5): ключи — только внутренние ключи метрик; повтор — один раз; неизвестные — пропуск;
+     ни одного известного (в т. ч. нечитаемый формат) — рекомендаций нет, всё как раньше. segment_desc не используется */
+  const keys=g.metrics.map(k=>String(k).replace(/[\[\]{}"'\s]/g,'')).filter((k,i,a)=>METRIC_BY_KEY[k]&&a.indexOf(k)===i);
   return keys.length?{unit:g.unit,segment:g.segment,desc:g.desc,keys:keys}:null;
 })();
 if(SEG)METRIC_PRESETS.unshift({key:'seg',name:'По вашему сегменту',keys:SEG.keys});

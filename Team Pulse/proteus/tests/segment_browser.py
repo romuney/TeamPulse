@@ -16,7 +16,9 @@ def rows_with(seg):
     else: m['seg'] = seg
     r[0]['j'] = json.dumps(m, ensure_ascii=False); return r
 PAGES = {
-    'seg': rows_with({'u': '11', 's': 'middle_it', 'sd': 'Руководитель IT среднего звена', 'm': 'hc_total,turnover_y,hire,ai_penetration,unknown_key'}),
+    'seg': rows_with({'u': '11', 's': 'middle_it', 'sd': 'Руководитель IT среднего звена', 'm': 'hc_total,turnover_y,hire,hire,ai_penetration,unknown_key'}),
+    'braces': rows_with({'u': '11', 's': 'middle_it', 'sd': '', 'm': '{"hire","turnover_y"}'}),
+    'garbage': rows_with({'u': '11', 's': 'middle_it', 'sd': '', 'm': '%%%;;'}),
     'empty': rows_with({'u': '11', 's': '', 'sd': '', 'm': ''}),
     'nometrics': rows_with({'u': '11', 's': 'line_ops', 'sd': 'Линейный', 'm': 'nothing_known'}),
     'old': rows_with(None),
@@ -49,7 +51,7 @@ try:
         pg.locator('#btnSetup').click()
         assert on(pg) == ['ai_penetration', 'hire', 'turnover_y'], on(pg)
         assert pg.locator('#optPreset .opt.on').inner_text() == 'По вашему сегменту'
-        assert 'Руководитель IT среднего звена' in pg.locator('#metricCount').inner_text()
+        assert 'Руководитель IT среднего звена' not in pg.locator('#setupOvl').inner_text() and 'middle_it' not in pg.locator('#setupOvl').inner_text()
         # «Всё» + Apply: everything on, the link keeps it (hide= empty) and a reload of that link stays on «всё»
         pg.locator('#optPreset [data-mpreset="all"]').click(); pg.locator('#btnApply').click(); pg.wait_for_timeout(200)
         assert 'hide=&' in pg.url + '&', pg.url
@@ -64,13 +66,16 @@ try:
         pg.locator('#btnReset').click()
         assert on(pg) == ['ai_penetration', 'hire', 'turnover_y'], on(pg)
         assert not errs, errs; pg.close()
+        # 1б. other serialisations of the list are read; an unreadable list changes nothing
+        pg, errs = open_page('braces'); pg.locator('#btnSetup').click()
+        assert on(pg) == ['hire', 'turnover_y'], on(pg); assert not errs, errs; pg.close()
         # 2. a saved link with its own set (hide=…) wins over the segment
         pg, errs = open_page('seg', '&hide=hire')
         pg.locator('#btnSetup').click()
         assert 'hire' not in on(pg) and 'turnover_m' in on(pg), on(pg)
         assert not errs, errs; pg.close()
         # 3. empty segment, segment without known keys, dataset without seg: settings as before (all on, no segment preset)
-        for name in ('empty', 'nometrics', 'old'):
+        for name in ('empty', 'nometrics', 'old', 'garbage'):
             pg, errs = open_page(name)
             pg.locator('#btnSetup').click()
             assert on(pg) == allk(pg) and pg.locator('#optPreset [data-mpreset="seg"]').count() == 0, name

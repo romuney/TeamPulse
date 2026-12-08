@@ -694,9 +694,8 @@ function metricOpts(){
       '<div class="mpick-l">'+items+ai+'</div></div>';
   }).join('');
   const hidB=D.BLOCKS.length-D.visibleBlocks(DRAFT).length;
-  /* 07.12: откуда галочки — сегмент руководителя (пока стоит его пресет) */
-  const segNote=cur==='seg'&&D.SEG?'Отмечены метрики для вашего сегмента: <b>'+esc(D.SEG.desc||D.SEG.segment)+'</b>. ':'';
-  $('#metricCount').innerHTML=segNote+'Выбрано <b>'+D.visibleCount(DRAFT)+'</b> из '+D.SHOWN.length+' метрик'+
+  /* 08.12 (ТЗ segments.md, п. 7): сегмент и его описание в интерфейсе не показываем — только пресет «По вашему сегменту» */
+  $('#metricCount').innerHTML='Выбрано <b>'+D.visibleCount(DRAFT)+'</b> из '+D.SHOWN.length+' метрик'+
     (cur?'':' — свой набор')+'. Отключённые пропадут из One-pager, карточек и таблиц; графики в блоках останутся.'+
     (hidB?' Скрыто блоков: <b>'+hidB+'</b> — они уйдут и из меню слева.':'');
 }
