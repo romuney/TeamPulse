@@ -3245,11 +3245,15 @@ paragraphs:
     from teampulse_hub_review_people p
     distributed by (node_rk);
 
-    drop table if exists teampulse_hub_review_test;
-    create table teampulse_hub_review_test as
-    select node_rk, paint_cd, it_cd, staff_cd, act_cd, mx_key, mx_val, sum(mx_n) as mx_n
+    -- 10.12 (владелец, поставка «по частям»): зашедший руководитель не видит своё ревью. Вклад каждого
+    -- человека — отдельной строкой (teampulse_hub_review_contrib); витрина — его сумма, как раньше; вклад тех,
+    -- кто может открыть отчёт (логин из прав доступа или руководитель юнита), — в teampulse_hub_review_self:
+    -- датасет вычитает строки своего логина из витрины, и зашедшего нет ни в численности ревью, ни в разбивках.
+    drop table if exists teampulse_hub_review_contrib;
+    create table teampulse_hub_review_contrib as
+    select mdm_employee_rk, node_rk, paint_cd, it_cd, staff_cd, act_cd, mx_key, mx_val, sum(mx_n) as mx_n
     from (
-        select node_rk, paint_cd, it_cd, staff_cd, act_cd, 'rvc'::text as mx_key,
+        select mdm_employee_rk, node_rk, paint_cd, it_cd, staff_cd, act_cd, 'rvc'::text as mx_key,
            unnest(ARRAY['all','eligible','rated','up','down','same','first','unpaired','missing']) as mx_val,
            unnest(ARRAY[1, eligible::int, (eligible and current_score is not null)::int,
              coalesce((eligible and current_score > previous_score)::int,0),
@@ -3260,36 +3264,59 @@ paragraphs:
              (eligible and current_score is null)::int]) as mx_n
         from teampulse_hub_review_nodes
         union all
-        select node_rk, paint_cd, it_cd, staff_cd, act_cd, 'rvyear',
+        select mdm_employee_rk, node_rk, paint_cd, it_cd, staff_cd, act_cd, 'rvyear',
                extract(year from current_date)::int::text, 1
         from teampulse_hub_review_nodes
         union all
-        select node_rk, paint_cd, it_cd, staff_cd, act_cd, 'rvtr',
+        select mdm_employee_rk, node_rk, paint_cd, it_cd, staff_cd, act_cd, 'rvtr',
                previous_score::text || '|' || current_score::text, 1
         from teampulse_hub_review_nodes
         where eligible and current_score is not null and previous_score is not null and current_score <> previous_score
         union all
-        select node_rk, paint_cd, it_cd, staff_cd, act_cd, 'rvfirst', current_score::text, 1
+        select mdm_employee_rk, node_rk, paint_cd, it_cd, staff_cd, act_cd, 'rvfirst', current_score::text, 1
         from teampulse_hub_review_nodes where eligible and first_review_flg = 1
         union all
-        select node_rk, paint_cd, it_cd, staff_cd, act_cd,
+        select mdm_employee_rk, node_rk, paint_cd, it_cd, staff_cd, act_cd,
                unnest(ARRAY['rvgr','rvt','rvsp']),
                unnest(ARRAY[grade,tenure,specialization]) || '|b', 1
         from teampulse_hub_review_nodes where eligible
         union all
-        select node_rk, paint_cd, it_cd, staff_cd, act_cd,
+        select mdm_employee_rk, node_rk, paint_cd, it_cd, staff_cd, act_cd,
                unnest(ARRAY['rvgr','rvt','rvsp']),
                unnest(ARRAY[grade,tenure,specialization]) || '|' || coalesce(current_score::text,'na'), 1
         from teampulse_hub_review_nodes where eligible
     ) x
+    group by mdm_employee_rk, node_rk, paint_cd, it_cd, staff_cd, act_cd, mx_key, mx_val
+    having sum(mx_n) > 0
+    distributed by (mdm_employee_rk);
+
+    drop table if exists teampulse_hub_review_test;
+    create table teampulse_hub_review_test as
+    select node_rk, paint_cd, it_cd, staff_cd, act_cd, mx_key, mx_val, sum(mx_n) as mx_n
+    from teampulse_hub_review_contrib
     group by node_rk, paint_cd, it_cd, staff_cd, act_cd, mx_key, mx_val
     having sum(mx_n) > 0
     distributed by (node_rk);
+
+    -- Логин сотрудника — teampulse_hub_login (параграф «hub · 2»). Логин, за которым несколько сотрудников, не
+    -- однозначен: его не вычитаем (сборку из-за этого не останавливаем).
+    drop table if exists teampulse_hub_review_self;
+    create table teampulse_hub_review_self as
+    select l.login, c.node_rk, c.paint_cd, c.it_cd, c.staff_cd, c.act_cd, c.mx_key, c.mx_val, c.mx_n
+    from teampulse_hub_review_contrib c
+    join (select min(erk) as erk, login
+          from (select erk, lower(trim(login::text)) as login from teampulse_hub_login) z
+          where coalesce(login, '') <> ''
+          group by login having count(distinct erk) = 1) l on l.erk = c.mdm_employee_rk
+    where l.login in (select login from teampulse_hub_access
+                      union select lower(trim(head_login::text)) from teampulse_hub_head)
+    distributed by (login);
 
     -- Метаданные существуют даже при нулевой кадровой популяции. Общие meta/mix не меняются.
     insert into teampulse_hub_review_test
     values ('', '', '', '', '', 'rvmeta', 'hub-2-review-2|' || extract(year from current_date)::int::text, 1);
 
+    drop table if exists teampulse_hub_review_contrib;
     drop table if exists teampulse_hub_review_nodes;
     drop table if exists teampulse_hub_review_people;
     drop table if exists teampulse_hub_review_scores;
@@ -4876,6 +4903,7 @@ paragraphs:
         'teampulse_hub_series_week': 'prod_proteus.teampulse_hub_series_week',  # мониторинг по неделям (26.11)
         'teampulse_hub_mix':    'prod_proteus.teampulse_hub_mix',
         'teampulse_hub_review_test': 'prod_proteus.teampulse_hub_review_test',  # только единый тестовый контур
+        'teampulse_hub_review_self': 'prod_proteus.teampulse_hub_review_self',  # своё ревью зашедшего — вычитается (10.12)
         'teampulse_hub_trf':    'prod_proteus.teampulse_hub_trf',     # переходы — переводы под фильтры
         'teampulse_hub_trfe':   'prod_proteus.teampulse_hub_trfe',    # события переводов — детализация (поставка 63)
         'teampulse_hub_vacancy': 'prod_proteus.teampulse_hub_vacancy',  # вакансии по узлам

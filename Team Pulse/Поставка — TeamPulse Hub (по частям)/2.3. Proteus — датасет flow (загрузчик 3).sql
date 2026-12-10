@@ -580,11 +580,20 @@ WITH
       HAVING n4 > 0
       UNION ALL
       {# Годовое ревью (10.12 перенесено и в поставку «по частям»): своя таблица ноутбука, общая mix не расширяется. #}
-      SELECT ifNull(node_rk, '') AS u3, ifNull(mx_key, '') AS k3, ifNull(mx_val, '') AS v3,
-             sum(toFloat64(ifNull(mx_n, 0))) AS n4
-      FROM prod_proteus.teampulse_hub_review_test
-      WHERE node_rk IN {{ PK }} AND mx_key != 'rvmeta' AND {{ cond() }}
-      GROUP BY node_rk, mx_key, mx_val
+      {#- 10.12 (владелец): своё ревью зашедшему не показываем — вычитаем его вклад (свой логин) во всех узлах -#}
+      SELECT u5 AS u3, k5 AS k3, v5 AS v3, sum(n5) AS n4
+      FROM (
+        SELECT ifNull(node_rk, '') AS u5, ifNull(mx_key, '') AS k5, ifNull(mx_val, '') AS v5,
+               toFloat64(ifNull(mx_n, 0)) AS n5
+        FROM prod_proteus.teampulse_hub_review_test
+        WHERE node_rk IN {{ PK }} AND mx_key != 'rvmeta' AND {{ cond() }}
+        UNION ALL
+        SELECT ifNull(node_rk, '') AS u5, ifNull(mx_key, '') AS k5, ifNull(mx_val, '') AS v5,
+               -toFloat64(ifNull(mx_n, 0)) AS n5
+        FROM prod_proteus.teampulse_hub_review_self
+        WHERE lowerUTF8(trimBoth(ifNull(toString(login), ''))) = {{ me() }} AND {{ me() }} != '' AND {{ cond() }}
+      ) AS rvs
+      GROUP BY u5, k5, v5
       HAVING n4 > 0
       {% endif %}
       {% if P_FLOW %}{{ ua(U1) }}

@@ -89,6 +89,7 @@ EXTRA = {
          "    'teampulse_hub_series_week': 'prod_proteus.teampulse_hub_series_week',  # мониторинг по неделям (26.11)\n"
          "    'teampulse_hub_mix':    'prod_proteus.teampulse_hub_mix',\n"
          "    'teampulse_hub_review_test': 'prod_proteus.teampulse_hub_review_test',  # только единый тестовый контур\n"
+         "    'teampulse_hub_review_self': 'prod_proteus.teampulse_hub_review_self',  # своё ревью зашедшего — вычитается (10.12)\n"
          "    'teampulse_hub_trf':    'prod_proteus.teampulse_hub_trf',     # переходы — переводы под фильтры\n"
          "    'teampulse_hub_trfe':   'prod_proteus.teampulse_hub_trfe',    # события переводов — детализация (поставка 63)\n"
          "    'teampulse_hub_vacancy': 'prod_proteus.teampulse_hub_vacancy',  # вакансии по узлам\n"

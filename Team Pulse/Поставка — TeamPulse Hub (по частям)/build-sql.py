@@ -4,7 +4,8 @@
 #   python3 "Team Pulse/Поставка — TeamPulse Hub (по частям)/build-sql.py" --check   # файлы совпадают со сборкой
 #
 # 10.12.2026 (владелец): в поставку по частям переносится годовое ревью; недельный мониторинг (ветка mw)
-# и метрики сегмента руководителя (meta.seg) остаются только в единой поставке. Поэтому части собираются
+# и метрики сегмента руководителя (meta.seg) остаются только в единой поставке.
+# 10.12: ветка ревью в people — без своего ревью зашедшего (RV_OLD → RV_NEW). Поэтому части собираются
 # не stand/mk_split.py (он копирует файл 2 целиком), а здесь: из файла 2 вырезаются ровно эти два куска,
 # остальное — как в mk_split.py, отличается одна строка {% set PART = '…' %}. Вырезка — по точным меткам:
 # нет метки или их несколько — скрипт падает, а не пишет датасет наугад.
@@ -33,6 +34,31 @@ CUTS = [
 ]
 
 
+RV_OLD = """      SELECT ifNull(node_rk, '') AS u3, ifNull(mx_key, '') AS k3, ifNull(mx_val, '') AS v3,
+             sum(toFloat64(ifNull(mx_n, 0))) AS n4
+      FROM prod_proteus.teampulse_hub_review_test
+      WHERE node_rk IN {{ PK }} AND mx_key != 'rvmeta' AND {{ cond() }}
+      GROUP BY node_rk, mx_key, mx_val
+      HAVING n4 > 0
+"""
+RV_NEW = """      {#- 10.12 (владелец): своё ревью зашедшему не показываем — вычитаем его вклад (свой логин) во всех узлах -#}
+      SELECT u5 AS u3, k5 AS k3, v5 AS v3, sum(n5) AS n4
+      FROM (
+        SELECT ifNull(node_rk, '') AS u5, ifNull(mx_key, '') AS k5, ifNull(mx_val, '') AS v5,
+               toFloat64(ifNull(mx_n, 0)) AS n5
+        FROM prod_proteus.teampulse_hub_review_test
+        WHERE node_rk IN {{ PK }} AND mx_key != 'rvmeta' AND {{ cond() }}
+        UNION ALL
+        SELECT ifNull(node_rk, '') AS u5, ifNull(mx_key, '') AS k5, ifNull(mx_val, '') AS v5,
+               -toFloat64(ifNull(mx_n, 0)) AS n5
+        FROM prod_proteus.teampulse_hub_review_self
+        WHERE lowerUTF8(trimBoth(ifNull(toString(login), ''))) = {{ me() }} AND {{ me() }} != '' AND {{ cond() }}
+      ) AS rvs
+      GROUP BY u5, k5, v5
+      HAVING n4 > 0
+"""
+
+
 def cut(s, what, a, b):
     assert s.count(a) == 1, 'файл 2: метка начала «' + what + '» не найдена или не одна'
     i = s.index(a)
@@ -51,6 +77,10 @@ def datasets():
     note = '{# Годовое ревью только единого тестового контура; production mix не расширяется. #}'
     assert body.count(note) == 1, 'файл 2: комментарий ветки ревью не найден'
     body = body.replace(note, '{# Годовое ревью (10.12 перенесено и в поставку «по частям»): своя таблица ноутбука, общая mix не расширяется. #}')
+    # 10.12 (владелец): зашедший не видит своё ревью — из витрины вычитаются строки его логина
+    # (teampulse_hub_review_self, ноутбук «hub · ревью»); me() — логин, глазами которого считается отчёт.
+    assert body.count(RV_OLD) == 1, 'файл 2: ветка ревью в people изменилась — обнови RV_OLD/RV_NEW'
+    body = body.replace(RV_OLD, RV_NEW)
     for t in ("'seg'", '"seg"', 'teampulse_hub_series_week', "'mw'"):
         assert t not in body, 'после вырезки в датасете осталось ' + t
     assert 'teampulse_hub_review_test' in body and '"rv"' in body, 'в датасете нет годового ревью'
