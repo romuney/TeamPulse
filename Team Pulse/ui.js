@@ -1206,15 +1206,18 @@ function ratingTable(o){
     rows=rows.slice(0,o.top).concat([restRow]).concat(restRow.exp&&restRow.open?rest.map(r=>Object.assign({sub:1},r)):[]);
   }
   const tree=!!(restRow&&restRow.exp);
+  /* 10.12 (владелец): нет ни одного сотрудника со «звездой» в выборке — колонку «звезда» не выводим (Итого таблицы — все eligible
+     с оценкой, одинаковое у грейда, стажа и специализации, поэтому колонка пропадает во всех трёх разом). Доли справа прежние. */
+  const sc=D.REVIEW_SCALE.map((s,i)=>i).filter(i=>i!==4||total.cells[4]>0), nostar=sc.length<5;
   /* 07.12 (задание «В работу», п. 1): заливка — по числу людей в клетке на ОДНОЙ шкале всей таблицы (0 — максимум клетки
      таблицы), а не долей внутри строки: одинаковые числа — одинаковый цвет в любой строке. Максимум — по всем строкам выборки,
      и скрытым под «Остальными», и самой строке «Остальные»: раскрытие не меняет цвет показанных клеток. Итого не красится.
      Доли справа не красятся (проценты с людьми на одной шкале не смешиваем). Пустая клетка (0) — без заливки, как раньше */
   const hmax=Math.max(0,...o.rows.concat(restRow?[restRow]:[]).map(r=>Math.max(0,...r.cells)));
   function scoreCell(row,n,score){
-    if(row.total||!n||!row.n||!hmax)return '<td>'+D.fmtInt(n)+'</td>';
+    if(row.total||!n||!row.n||!hmax)return '<td class="rv-c">'+D.fmtInt(n)+'</td>';
     const share=n/row.n, k=n/hmax;
-    return '<td class="mx-cell" style="background:'+G.heat(k)+';color:'+G.heatInk(k)+'"'+
+    return '<td class="mx-cell rv-c" style="background:'+G.heat(k)+';color:'+G.heatInk(k)+'"'+
       tipAttr({title:row.name+' · '+D.REVIEW_SCALE[score],
         rows:[{label:'Человек',value:D.fmtInt(n)},{label:'Доля от eligible строки',value:D.fmtNum('pct',100*share)}]})+
       '>'+D.fmtInt(n)+'</td>';
@@ -1228,14 +1231,14 @@ function ratingTable(o){
   const S=D.REVIEW_SCALE, q=s=>'«'+s+'»';
   const pctTip=(title,a,b)=>tipAttr({title:title,text:'100 × eligible-сотрудники строки с финальной оценкой '+q(S[a])+' или '+q(S[b])+
     ' / все eligible-сотрудники этой строки, включая сотрудников без финальной оценки. При нулевой базе — прочерк.'});
-  return '<div class="mx-wrap"><table class="ptable dense review-matrix'+(o.wide?' rv-wide':'')+'" lang="ru"><colgroup>'+'<col>'.repeat(10)+'</colgroup><thead><tr><th class="txt" aria-label="'+esc(o.title)+'"></th><th'+tipAttr({title:'Все eligible',text:'Все eligible-сотрудники строки — и с финальной оценкой, и без неё. База обеих долей.'})+'>Eligible</th><th>Без оценки</th>'+
-    S.map((name,i)=>'<th class="rv-h"'+tipAttr({title:name})+'>'+scoreMark(i,{tip:false})+'</th>').join('')+
+  return '<div class="mx-wrap"><table class="ptable dense review-matrix'+(o.wide?' rv-wide':'')+(nostar?' rv-nostar':'')+'" lang="ru"><colgroup>'+'<col>'.repeat(5+sc.length)+'</colgroup><thead><tr><th class="txt" aria-label="'+esc(o.title)+'"></th><th'+tipAttr({title:'Все eligible',text:'Все eligible-сотрудники строки — и с финальной оценкой, и без неё. База обеих долей.'})+'>Eligible</th><th>Без оценки</th>'+
+    sc.map(i=>'<th class="rv-h rv-c"'+tipAttr({title:S[i]})+'>'+scoreMark(i,{tip:false})+'</th>').join('')+
     /* 07.12 (задание «В работу», п. 2): заголовки долей — снова текстом (переносятся), формула — в подсказке; «% < / % >» со
        значком «Хорошо» сняты. Порядок прежний: сначала нижняя группа, потом верхняя */
     '<th class="rv-pct-h" tabindex="0" data-tipfocus'+pctTip(RV_LOW,0,1)+'>'+esc(RV_LOW)+'</th>'+
     '<th class="rv-pct-h" tabindex="0" data-tipfocus'+pctTip(RV_HIGH,3,4)+'>'+esc(RV_HIGH)+'</th></tr></thead><tbody>'+
     [total].concat(rows).map(r=>'<tr'+trCls(r)+'><td class="txt">'+label(r)+'</td><td>'+D.fmtNumber(r.n)+'</td><td>'+D.fmtNumber(r.missing)+'</td>'+
-      r.cells.map((n,i)=>scoreCell(r,n,i)).join('')+'<td>'+D.fmtNum('pct',r.low)+'</td><td>'+D.fmtNum('pct',r.high)+'</td></tr>').join('')+
+      sc.map(i=>scoreCell(r,r.cells[i],i)).join('')+'<td>'+D.fmtNum('pct',r.low)+'</td><td>'+D.fmtNum('pct',r.high)+'</td></tr>').join('')+
     '</tbody></table></div>';
 }
 /* 20.11: имя таблицы стоит над ней (.bt-cap) — первая колонка его не повторяет (чек-лист 12), для чтения с экрана — aria-label.

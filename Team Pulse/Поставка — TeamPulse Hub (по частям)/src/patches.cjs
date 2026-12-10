@@ -14,6 +14,10 @@ function read(root,file){
     src=replace(src,"window.TP_REAL=window.TPREAL.build(typeof data!=='undefined'?data:[]);",
       "window.TP_REAL=window.TP_TIMING.measure('model',()=>window.TPREAL.build(typeof data!=='undefined'?data:[]));");
   }
+  if(file==='index.html'){
+    // 10.12 (owner): «Team Pulse» instead of «Сводка» in the nav is a single-delivery change only.
+    src=replace(src,'<div class="nav-h nav-brand">Team Pulse</div>','<div class="nav-h">Сводка</div>');
+  }
   if(file==='data.js'){
     // Rendering readiness only. The scheduler still applies a new core as soon
     // as the active tab's own data is ready; facts remain usable in preview.

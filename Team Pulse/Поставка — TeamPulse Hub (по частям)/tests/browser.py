@@ -74,6 +74,11 @@ def main():
         go(f, 'review')
         assert f.evaluate('window.TPDATA.reviewData(window.TPDATA.reportLeaves(window.__pvtState.tp.S)).state') == 'ready'
         assert f.locator('#view .review-screen').count() == 1 and 'Eligible' in f.locator('#view').inner_text()
+        # 10.12: no «звезда» in the selection — no star column in the grade/tenure/specialization tables
+        cols = f.evaluate("""[0,1].map(s=>{const h=window.TPUI.ratingTable({title:'Грейд',kind:'grade',
+            rows:[{name:'10',n:10,missing:2,cells:[1,2,3,2,s]},{name:'12',n:5,missing:1,cells:[0,1,2,1,0]}]});
+            return [(h.match(/class="rv-h /g)||[]).length,(h.match(/<col>/g)||[]).length,/rv-nostar/.test(h)]})""")
+        assert cols == [[4, 9, True], [5, 10, False]], cols
         go(f, 'monitor')
         go(sf, 'monitor')
         assert f.locator('[data-monper]').count() == 0, 'no «Месяц | Неделя» switch in the split delivery'

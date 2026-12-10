@@ -2857,7 +2857,7 @@ mark.hl{background:var(--act-line);color:var(--act-ink);border-radius:2px;paddin
 .ptable.review-matrix tr.total td.txt{background:#fafbfc}
 .ptable.review-matrix tr.lvl2 td.txt{background:#fcfcfd}
 .review-screen .bt-stack.rv-tables{gap:var(--s10);margin-top:var(--s10)}
-.ptable.review-matrix :is(th,td):nth-child(n+4):nth-child(-n+8){text-align:center}
+.ptable.review-matrix :is(th,td).rv-c{text-align:center} /* колонки оценок (10.12: по классу — колонки «звезда» может не быть) */
 .rv-mark{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle}
 .rv-ico{display:block;width:24px;height:24px;object-fit:contain;flex:0 0 auto}
 .ptable.review-matrix th.rv-h{padding-top:2px;padding-bottom:4px}
@@ -2898,3 +2898,10 @@ mark.hl{background:var(--act-line);color:var(--act-ink);border-radius:2px;paddin
 /* 10.12 (владелец): таблица подразделений — не шире половины .content на всех вкладках; --tbl-max ставит capSplit()
    в app.js только когда таблица и графики рядом. Колонка сетки берёт min-content панели, ограниченный этим max-width. */
 .split>.split-l{max-width:var(--tbl-max,none)}
+
+/* 10.12 (владелец): без «звезды» в выборке у таблиц ревью на колонку меньше — та же сетка на 9 (у широких — на 10,5) долей */
+.ptable.review-matrix.rv-nostar{min-width:calc(var(--rv-col)*9)}
+.ptable.review-matrix.rv-nostar col{width:calc(100% / 9)}
+.ptable.review-matrix.rv-wide.rv-nostar{min-width:calc(var(--rv-col)*10.5)}
+.ptable.review-matrix.rv-wide.rv-nostar col{width:calc(100% / 10.5)}
+.ptable.review-matrix.rv-wide.rv-nostar col:first-child{width:calc(100% * 2.5 / 10.5)}
