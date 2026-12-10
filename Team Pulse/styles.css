@@ -2697,6 +2697,8 @@ mark.hl{background:var(--act-line);color:var(--act-ink);border-radius:2px;paddin
    выезжает по кнопке ☰ и всегда развёрнута. */
 .nav-top{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 9px}
 .nav-top .nav-h{margin:0}
+/* 10.12 (владелец): вместо подписи «Сводка» — название отчёта: чёрным, крупнее подписи раздела, без капса */
+.nav-top .nav-h.nav-brand{font-size:var(--fs-lead);text-transform:none;letter-spacing:0;color:var(--ink)}
 .nav-mini-btn{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:0;border-radius:8px;
   background:transparent;color:var(--muted);cursor:pointer;flex:none;transition:background .15s,color .15s}
 .nav-mini-btn:hover{background:#f1f4f9;color:var(--ink)}

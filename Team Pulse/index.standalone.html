@@ -2705,6 +2705,8 @@ mark.hl{background:var(--act-line);color:var(--act-ink);border-radius:2px;paddin
    выезжает по кнопке ☰ и всегда развёрнута. */
 .nav-top{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 9px}
 .nav-top .nav-h{margin:0}
+/* 10.12 (владелец): вместо подписи «Сводка» — название отчёта: чёрным, крупнее подписи раздела, без капса */
+.nav-top .nav-h.nav-brand{font-size:var(--fs-lead);text-transform:none;letter-spacing:0;color:var(--ink)}
 .nav-mini-btn{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:0;border-radius:8px;
   background:transparent;color:var(--muted);cursor:pointer;flex:none;transition:background .15s,color .15s}
 .nav-mini-btn:hover{background:#f1f4f9;color:var(--ink)}
@@ -2927,7 +2929,8 @@ mark.hl{background:var(--act-line);color:var(--act-ink);border-radius:2px;paddin
 <div class="layout">
   <nav class="nav" id="sideNav" aria-label="Разделы отчёта">
     <!-- 11.11, владелец: панель сворачивается до значков — сама на экранах уже 1280px и кнопкой -->
-    <div class="nav-top"><div class="nav-h">Сводка</div>
+    <!-- 10.12, владелец: шапка Proteus с названием дашборда скрыта шторкой (файл 7 поставки) — название отчёта в самом отчёте -->
+    <div class="nav-top"><div class="nav-h nav-brand">Team Pulse</div>
       <button class="nav-mini-btn" id="navMini" type="button" aria-label="Свернуть панель" aria-expanded="true" aria-controls="sideNav"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16M16 10l-2 2 2 2"/></svg></button></div>
     <div id="navOne"></div>
     <div class="nav-sep"></div>
