@@ -2892,3 +2892,7 @@ mark.hl{background:var(--act-line);color:var(--act-ink);border-radius:2px;paddin
 #view .split-l .ptable.dense.eqc{--eqc-w:98px}
 #view .split-l .ptable.dense.eqc th:not(.txt){white-space:normal;overflow-wrap:normal;hyphens:manual}
 #view .split-l .ptable.dense.eqc th:last-child{white-space:nowrap}
+
+/* 10.12 (владелец): таблица подразделений — не шире половины .content на всех вкладках; --tbl-max ставит capSplit()
+   в app.js только когда таблица и графики рядом. Колонка сетки берёт min-content панели, ограниченный этим max-width. */
+.split>.split-l{max-width:var(--tbl-max,none)}

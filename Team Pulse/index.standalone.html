@@ -2901,6 +2901,10 @@ mark.hl{background:var(--act-line);color:var(--act-ink);border-radius:2px;paddin
 #view .split-l .ptable.dense.eqc th:not(.txt){white-space:normal;overflow-wrap:normal;hyphens:manual}
 #view .split-l .ptable.dense.eqc th:last-child{white-space:nowrap}
 
+/* 10.12 (владелец): таблица подразделений — не шире половины .content на всех вкладках; --tbl-max ставит capSplit()
+   в app.js только когда таблица и графики рядом. Колонка сетки берёт min-content панели, ограниченный этим max-width. */
+.split>.split-l{max-width:var(--tbl-max,none)}
+
 </style>
 </head>
 <body>
@@ -15329,6 +15333,7 @@ function render(keepScroll,quiet){
   }finally{if(G.lazy)G.lazy(false)}
   tidyText($('#view'));tidyText($('#chips'));
   /* true — проиграть анимацию появления графиков */
+  capSplit();
   G.remeasure($('#view'),!quiet);
   /* после смены вкладки или главы (S.subTab подставляется при сборке) */
   const sameView=view===lastView||(S.tab+'|'+(S.subTab||''))===lastView;
@@ -15431,7 +15436,22 @@ on(ENV?ENV.scroller:window,'scroll',()=>{if(!_ps)_ps=requestAnimationFrame(phStu
    когда отпустили. Каждой колонке остаётся минимум 340px. */
 function splitBounds(box){
   const room=box.getBoundingClientRect().width-16;
-  return [Math.max(.2,340/room),Math.min(.8,1-340/room)];
+  /* 10.12: и перетаскиванием таблица не шире половины .content (capSplit) */
+  return [Math.max(.2,340/room),Math.min(.8,1-340/room,contentHalf()/room)];
+}
+/* 10.12 (владелец): таблица подразделений на всех вкладках — не шире 50% ширины .content (#view).
+   Работает, только когда таблица и графики стоят рядом (у сетки .split больше одной колонки): сложенные друг под
+   другом — таблица во всю ширину, как было. Ширину держит max-width панели (--tbl-max): вклад таблицы в колонку
+   сетки ограничен им, колонка уже не растёт до min-content таблицы — лишнее листается внутри .tbl-wrap. */
+function contentHalf(){const c=$('#view');return c?Math.floor(c.getBoundingClientRect().width/2):Infinity}
+function capSplit(){
+  const half=contentHalf();
+  $$('.split').forEach(b=>{
+    const two=isFinite(half)&&getComputedStyle(b).gridTemplateColumns.trim().split(/\s+/).length>1;
+    if(two)b.style.setProperty('--tbl-max',half+'px');else b.style.removeProperty('--tbl-max');
+    /* доля, перетащенная раньше (или на более широком окне), — не больше половины */
+    if(two&&splitShare!=null&&b.classList.contains('custom')){const lim=splitBounds(b)[1];if(splitShare>lim){splitShare=lim;applySplit(b,splitShare)}}
+  });
 }
 function applySplit(box,share){
   const gut=box.querySelector('[data-split]');
@@ -15446,7 +15466,7 @@ function applySplit(box,share){
   box.style.setProperty('--split-r',((1-share)*100).toFixed(2)+'fr');
   if(gut)gut.setAttribute('aria-valuenow',String(Math.round(share*100)));
 }
-function relayout(){G.remeasure($('#view'));stickTotals()}
+function relayout(){capSplit();G.remeasure($('#view'));stickTotals()}
 /* к таблице подразделений и главам блока (или к таблицам метрик главной) */
 function toDetails(id){const el=$(id||'#bk-det');if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'})}
 let _sd=null;
@@ -15519,7 +15539,7 @@ if(ENV)on(ROOTEL,'scroll',()=>{if(!_sv)_sv=requestAnimationFrame(saveScroll)},{p
 /* перерисовка графиков под новую ширину окна, без пересчёта данных */
 let _rz=null;
 on(window,'resize',()=>{
-  clearTimeout(_rz);_rz=setTimeout(()=>{if(applyNavMini())renderNav();G.remeasure($('#view'));stickTotals()},140);
+  clearTimeout(_rz);_rz=setTimeout(()=>{if(applyNavMini())renderNav();capSplit();G.remeasure($('#view'));stickTotals()},140);
 });
 
 /* ---------- события ----------
