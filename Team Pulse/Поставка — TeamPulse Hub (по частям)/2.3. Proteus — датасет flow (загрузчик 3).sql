@@ -1,7 +1,8 @@
 {#- TeamPulse Hub, дашборд «по частям». ЧАСТЬ flow — загрузчик 3: разрезы переводов, водопада и вакансий.
-    Собрано stand/mk_split.py из датасета обычной поставки (файл 2): тот же текст, отличается одна строка —
-    {% set PART = 'flow' %}. Руками не править: правка — в файле 2, затем скрипт. Описание строк и колонок ответа —
-    в шапке файла 2. Колонки: role, id, pid, lvl, nm, kids, j, ms, mx. Первая строка части — role = 'part'. -#}
+    Собрано build-sql.py (папка поставки «по частям») из датасета единой поставки (файл 2): тот же текст без
+    недельного мониторинга (ветка mw) и сегмента руководителя (meta.seg); часть задаёт строка {% set PART = 'flow' %}.
+    Руками не править: правка — в файле 2, затем скрипт. Описание строк и колонок ответа — в шапке файла 2.
+    Колонки: role, id, pid, lvl, nm, kids, j, ms, mx. Первая строка части — role = 'part'. -#}
 {#- Строковый литерал ClickHouse: сначала слэш → \\, затем кавычка → '' (не \': лексер
     sqlparse Proteus его не понимает — тихо меняет ответ); слэши в конце — repeat(char(92), N). -#}
 {% macro qs(v) -%}
@@ -216,7 +217,7 @@ WITH
   cx0 AS (
     SELECT (lm, m0, n, r, d, dd, s,
             if(ok, arrayConcat([(s, toUInt8(1)), (r, toUInt8(2))], arrayMap(x -> (x, toUInt8(5)), d1),
-                               arrayMap(x -> (x, toUInt8(6)), d2), arrayMap(x -> (x, toUInt8(7)), d3)), CAST([], 'Array(Tuple(String, UInt8))')),
+                               arrayMap(x -> (x, toUInt8(6)), d2), arrayMap(x -> (x, toUInt8(7)), d3)), arrayFilter(x -> 0, [('', toUInt8(0))])),
             zr, ok, fl, an) AS c0
     FROM
     (
@@ -421,6 +422,7 @@ WITH
              ',"adm":{{ adm() }},"as":', toJSONString({{ asl() }}),
              ',"dt":"', cxdd, '","schema":"hub-2","enc":"a1","cuts":["paint","it","staff"', if(has(tupleElement({{ FV }}, 4), '∅'), '', ',"act"'), ']',
              ',"mk":"{% for m in M %}{{ m[0] }}{% if not loop.last %},{% endif %}{% endfor %}"',
+             ',"rv":', toJSONString(ifNull((SELECT mx_val FROM prod_proteus.teampulse_hub_review_test WHERE mx_key = 'rvmeta' LIMIT 1), '')),
              ',"req":', toJSONString({{ qa(unit_req) }}),
              ',"paint":', toJSONString({{ qa(F['paint']) }}),
              ',"it":', toJSONString({{ qa(F['it']) }}),
@@ -575,6 +577,14 @@ WITH
         {#- 09.11: разбивки найма — из переходов (ветка ниже); ключи найма таблицы разрезов ноутбука до 09.11 не читаем #}
         AND ifNull(mx_key, '') NOT IN ('hk', 'hch', 'hg', 'hsp', 'hko', 'hcho', 'hgo', 'hspo')
       GROUP BY u3, k3, v3
+      HAVING n4 > 0
+      UNION ALL
+      {# Годовое ревью (10.12 перенесено и в поставку «по частям»): своя таблица ноутбука, общая mix не расширяется. #}
+      SELECT ifNull(node_rk, '') AS u3, ifNull(mx_key, '') AS k3, ifNull(mx_val, '') AS v3,
+             sum(toFloat64(ifNull(mx_n, 0))) AS n4
+      FROM prod_proteus.teampulse_hub_review_test
+      WHERE node_rk IN {{ PK }} AND mx_key != 'rvmeta' AND {{ cond() }}
+      GROUP BY node_rk, mx_key, mx_val
       HAVING n4 > 0
       {% endif %}
       {% if P_FLOW %}{{ ua(U1) }}

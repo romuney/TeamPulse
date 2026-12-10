@@ -10,13 +10,14 @@ from playwright.sync_api import sync_playwright
 
 BASE = os.environ.get('TP_BASE', 'http://127.0.0.1:8767/')
 TABS = ['onepager', 'structure', 'movement', 'turnover', 'hiring',
-        'tgrowth', 'monitor', 'office', 'ai']
+        'tgrowth', 'monitor', 'office', 'ai', 'review']
 
+# 10.12: .mon-per-sw (weekly «Месяц | Неделя» switch) exists only in the single delivery.
 # Only the obsolete availability presentation is intentionally different. No
 # numeric cells, SVG labels, conclusions, chart geometry or headings are removed.
 CONTENT = """() => {
   const el=document.querySelector('#view').cloneNode(true);
-  el.querySelectorAll('.nav-dev,.dev-tag,.dev-note,.st-dev,.in-chip.dev').forEach(n=>n.remove());
+  el.querySelectorAll('.nav-dev,.dev-tag,.dev-note,.st-dev,.in-chip.dev,.mon-per-sw').forEach(n=>n.remove());
   return el.textContent.replace(/\\s+/g,' ').trim();
 }"""
 MODEL = """() => {
@@ -25,7 +26,7 @@ MODEL = """() => {
   return {scope:window.TP_REAL.scopePath, applied:window.TP_REAL.applied,
     periods:D.METRICS.filter(m=>!m.off).map(m=>({key:m.key,stub:D.isStub(m.key),
       report:D.periodTotal(lp,m.key),base:D.periodTotal(bl,m.key)})),
-    flags:{office:D.OFF_LIVE,growth:D.ROST_LIVE,ai:D.AI_CUTS},
+    flags:{office:D.OFF_LIVE,growth:D.ROST_LIVE,ai:D.AI_CUTS},review:D.reviewData(lp),
     office:D.offDays(lp),growth:D.rostProfile(lp),weeks:D.aiWeeks(lp),ai:D.aiUsage(lp),
     peer:window.TP_REAL.peer};
 }"""

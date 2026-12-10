@@ -4,7 +4,7 @@ import json
 import os
 
 BASE = 'http://127.0.0.1:8767/'
-TABS = ['onepager', 'structure', 'movement', 'turnover', 'hiring', 'tgrowth', 'monitor', 'office', 'ai']
+TABS = ['onepager', 'structure', 'movement', 'turnover', 'hiring', 'tgrowth', 'monitor', 'office', 'ai', 'review']
 
 
 def main():
@@ -31,12 +31,14 @@ def main():
             f.locator('.nav-i[data-tab="'+tab+'"]').click()
 
         def compare(a, c):
+            # Only obsolete availability copy differs (and .mon-per-sw — the weekly
+            # switch exists only in the single delivery since 10.12).
             # Only obsolete availability copy differs. Keep every metric,
             # chart label, table cell and conclusion in the comparison.
             def content(f):
                 return f.locator('#view').evaluate('''e => {
                   const n=e.cloneNode(true);
-                  n.querySelectorAll('.dev-note,.dev-tag,.in-chip.dev,.st-dev').forEach(x=>x.remove());
+                  n.querySelectorAll('.dev-note,.dev-tag,.in-chip.dev,.st-dev,.mon-per-sw').forEach(x=>x.remove());
                   n.querySelectorAll('.op-stp').forEach(x=>{
                     if(/^(Метрика в разработке|Данные показателя не получены)/.test(x.textContent))x.remove();
                   });
@@ -68,6 +70,16 @@ def main():
         single, sf = open_page('single=1')
         compare(f, sf)
         print('PASS: partial charts, stable root, unrelated flow, all tabs/subtabs match ordinary chart', flush=True)
+        # 10.12: annual review is moved here; weekly monitoring and leader segments are not.
+        go(f, 'review')
+        assert f.evaluate('window.TPDATA.reviewData(window.TPDATA.reportLeaves(window.__pvtState.tp.S)).state') == 'ready'
+        assert f.locator('#view .review-screen').count() == 1 and 'Eligible' in f.locator('#view').inner_text()
+        go(f, 'monitor')
+        go(sf, 'monitor')
+        assert f.locator('[data-monper]').count() == 0, 'no «Месяц | Неделя» switch in the split delivery'
+        assert sf.locator('[data-monper]').count() == 2, 'the single delivery keeps it (stripped from parity text only)'
+        assert not f.evaluate('window.TPDATA.SEG'), 'no leader-segment preset in the split delivery'
+        print('PASS: review tab with data; no weekly switch, no segment preset', flush=True)
 
         # Applying a new unit on Monitor: core alone must not reset the old view;
         # core+people unlock it before flow/aux arrive.

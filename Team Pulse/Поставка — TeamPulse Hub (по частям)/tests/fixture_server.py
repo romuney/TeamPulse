@@ -34,7 +34,9 @@ def dataset(part, mask, stale=False, rich=False, zero=False):
     echo = dict(scope=unit, req=filters.get('unit_f', []), bt='old' if stale and 'tp_nonce' not in filters else 'v1', ok=1)
     keys = KEYS + (RICH_KEYS if rich else [])
     meta = dict(n=23, m0='2025-01', lm='2026-11', dt='2026-11-10', root='R',
-                scope=unit, **{'def': 'R'}, req=echo['req'], ok=1, full=1, cuts=[], mk=','.join(keys))
+                scope=unit, **{'def': 'R'}, req=echo['req'], ok=1, full=1, cuts=[], mk=','.join(keys),
+                # 10.12: annual review (meta.rv in core, counts in people) — both deliveries
+                rv='hub-2-review-2|2026')
     units = [('R', '', 100), ('A', 'R', 40), ('B', 'R', 60)] if unit == 'R' else [(unit, 'R', 40 if unit == 'A' else 60)]
     def metrics(n):
         values = dict(hc=n, act=n, avg=n, hire=4, fire=2, reg=1, tin=1, tout=1,
@@ -49,10 +51,22 @@ def dataset(part, mask, stale=False, rich=False, zero=False):
             # Explicit zeros must retain the golden model's availability rules.
             values.update({k: 0 for k in ['nreg', 'vop', 'vcl', 'vap', 'vtd', 'vtn', 'vjn']})
         return ';'.join(','.join(str(values[k]) for _ in range(23)) for k in keys)
+    def review(n):
+        # Annual review rows (owner contract 18.11): linear in n, so R = A + B
+        # exactly and the residual 'direct' leaf stays empty. Integer counts only.
+        k = n // 20
+        m = {'rvc': dict(all=20, eligible=15, rated=12, missing=3, up=4, down=2, same=4, first=1, unpaired=1),
+             'rvyear': {'2026': 20}, 'rvtr': {'1|2': 3, '2|3': 1, '3|2': 2}, 'rvfirst': {'2': 1},
+             'rvgr': {'10|b': 9, '10|na': 2, '10|0': 1, '10|1': 2, '10|2': 3, '10|3': 1,
+                      '12|b': 6, '12|na': 1, '12|2': 3, '12|3': 1, '12|4': 1},
+             'rvt': {'|b': 15, '|na': 3, '|0': 1, '|1': 2, '|2': 6, '|3': 2, '|4': 1},
+             'rvsp': {'Разработка|b': 15, 'Разработка|na': 3, 'Разработка|0': 1, 'Разработка|1': 2,
+                      'Разработка|2': 6, 'Разработка|3': 2, 'Разработка|4': 1}}
+        return '\n'.join(f'{key}\t{v}\t{c*k}' for key, vals in m.items() for v, c in vals.items())
     def detail(n):
         chunks = {'people': f'g\tЖенский\t{n*.6}\n\tМужской\t{n*.4}\ngr\t10\t{n}\ns\tSenior\t{n}\n'
                            f'mp\thc\t{n}\n\tab25\t2\n\tab5\t1\n\twe25\t3\n\twe5\t1\n\tt23\t5\n'
-                           'mpd\t2026-07-20|2026-11-08\t1',
+                           'mpd\t2026-07-20|2026-11-08\t1\n' + review(n),
                   'flow': 'vk\tВнешний найм\t4', 'aux': ''}
         if rich:
             chunks['people'] += (f'\ndw\t2026-11-02\t{n}\ndo\t2026-11-02\t{n*.4}'

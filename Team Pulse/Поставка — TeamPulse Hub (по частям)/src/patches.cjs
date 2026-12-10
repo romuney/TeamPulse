@@ -17,7 +17,15 @@ function read(root,file){
   if(file==='data.js'){
     // Rendering readiness only. The scheduler still applies a new core as soon
     // as the active tab's own data is ready; facts remain usable in preview.
+    // 10.12: annual review rows (rvc/rvyear/…) arrive in people; meta.rv in core.
+    src=replace(src,"ai:['aux']};","ai:['aux'],review:['people']};");
     src=replace(src,"const PART_NAMES=", "Object.keys(BLOCK_PARTS).forEach(k=>{if(BLOCK_PARTS[k].indexOf('aux')<0)BLOCK_PARTS[k].push('aux')});\nconst PART_NAMES=");
+    // 10.12 (owner): leader-segment metrics stay in the single delivery only.
+    src=replace(src,'const g=REAL&&REAL.seg;','const g=null;');
+  }
+  if(file==='screens/monitor.js'){
+    // 10.12 (owner): weekly monitoring stays in the single delivery only — no «Месяц | Неделя» switch.
+    src=replace(src,"panelEnd(S){return (S.subTab||'activity')==='activity'?perSwitch(S.monPer==='w'):''},",'');
   }
   // Readiness is presentation state, not a change to the golden data model.
   // Recompute from the current API after each background merge.
@@ -39,6 +47,11 @@ function read(root,file){
       '    const current=D.MIX_GROUPS.find(x=>x.key===g.key)||g;\n    const tops=current.dims.map(dk=>mixTop(c.lp,dk)).filter(Boolean);');
   }
   if(file==='app.js'){
+    // 10.12 (owner): no weekly monitoring here — month only, «mper=w» in a link is ignored.
+    src=replace(src,"S.monPer=q.get('mper')==='w'?'w':'m';","S.monPer='m';");
+    src=replace(src,"if(mpr){S.monPer=mpr.dataset.monper==='w'?'w':'m';render(true);return}","");
+    // Single-chart load diagnostics (82d32b4) are not part of this delivery; TP_TIMING covers the parts.
+    src=replace(src,"const diag=$('#reportTiming');","const diag=null;");
     src=replace(src,'function navDev(bk){','function navDev(bk){return "";');
     src=replace(src,"  html+=pe0?", "  html+=D.partsWait('onepager').indexOf('aux')>=0?'<span class=\"chip bench\" role=\"status\">'+(D.partsLate('onepager').indexOf('aux')>=0?'Не удалось загрузить базу сравнения':'База сравнения загружается')+'</span>':pe0?");
     src=replace(src,"+' чел.<br>'+(band?", "+' чел.<br>'+(D.partsWait('onepager').indexOf('aux')>=0?'База сравнения загружается.':band?");

@@ -26,7 +26,7 @@
 const V=1, MX=['people','flow','aux'], NODE={scope:1,base:1,c:1,g:1,x:1};
 const str=v=>v==null?'':String(v);
 const NEEDS={structure:['people'],movement:['people','flow'],turnover:['people','flow'],hiring:['people','flow'],
-  tgrowth:['people'],monitor:['people'],office:['people'],ai:['aux'],onepager:[]};
+  tgrowth:['people'],monitor:['people'],office:['people'],ai:['aux'],review:['people'],onepager:[]};
 function needs(tab){return NEEDS[tab]||[]}
 /* Same normalized signature as app.js echoSig(), read only the tiny meta row.
    Keep the last user intent even after pending has completed. */

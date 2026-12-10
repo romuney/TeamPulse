@@ -9,7 +9,9 @@ function fixture(){
   const ctx={store,root:{parentNode:{}},window:{parent:{postMessage:m=>messages.push(m)}},
     requestAnimationFrame:f=>frames.push(f),setTimeout:(fn,ms)=>{timers.set(++id,{fn,ms});return id},
     clearTimeout:i=>timers.delete(i),atob:s=>Buffer.from(s,'base64').toString('binary'),
-    btoa:s=>Buffer.from(s,'binary').toString('base64')};
+    btoa:s=>Buffer.from(s,'binary').toString('base64'),
+    /* prelude.js с 18.11 замеряет адаптер (performance.now) перед TP_REAL — в срезе теста он тоже есть */
+    performance:{now:()=>0}};
   vm.runInNewContext(ready+'\nsayReady();',ctx);
   return {frames,timers,messages,store,ctx,flush(){for(const [i,t] of [...timers])if(!t.ms){timers.delete(i);t.fn()}}};
 }
