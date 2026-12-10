@@ -69,13 +69,14 @@ const pctOf=(n,d)=>d.c.eligible?100*n/d.c.eligible:null, pf=v=>D.fmtNum('pct',v)
 const NA_E='Eligible-сотрудников нет — долю не считаем.';
 const unitCols=[
   {k:'eligible',name:'Eligible',tip:'Сотрудники, включённые в оцениваемую популяцию, человек.',val:d=>d.c.eligible},
-  {k:'r1',name:'% есть над чем поработать',tip:'Доля eligible-сотрудников подразделения с оценкой «'+S5[1]+'».',val:d=>pctOf(d.s[1],d)},
+  {k:'r1',name:'% есть над чем поработать',head:'% над чем поработать',tip:'Доля eligible-сотрудников подразделения с оценкой «'+S5[1]+'».',val:d=>pctOf(d.s[1],d)},
   {k:'r2',name:'% хорошо',tip:'Доля eligible-сотрудников подразделения с оценкой «'+S5[2]+'».',val:d=>pctOf(d.s[2],d)},
   {k:'r34',name:'% огней и выше',tip:'Доля eligible-сотрудников подразделения с оценкой «'+S5[3]+'» или «'+S5[4]+'».',val:d=>pctOf(d.s[3]+d.s[4],d)},
   {k:'miss',name:'Без оценки',tip:'Доля eligible-сотрудников подразделения без текущей финальной оценки.',val:d=>pctOf(d.c.missing,d)}
 ].map((c,i)=>i?Object.assign(c,{pct:true,fmt:pf,na:NA_E}):c);
 SC.blocks.review={subTabs:tabs,defaultSub:'who',
-  cols:unitCols,
+  /* 10.12 (владелец): колонки таблицы подразделений — одной ширины, как «Без оценки»; шапки переносятся */
+  cols:unitCols,eqCols:true,
   data(lp){
     const r=D.reviewData(lp);
     if(!(r.state==='ready'||r.state==='empty'))return null;

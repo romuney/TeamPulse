@@ -600,11 +600,13 @@ function renderBlock(S,expanded,mixOpen,view){
     :tmets.map(m=>'<td'+(m.fmt==='pct'&&isSm(hcT)?smAttr(hcT,m.key===mainK?'lead':''):m.key===mainK?' class="lead"':'')+'>'+D.fmtVal(m.key,val(rl,m.key))+'</td>').join('');
   /* поставка 103 убирала фразы о целях из подсказок шапок на «Как уходит HQ?»; поставка 128 (владелец 08.11) их вернула */
   const noGoal=t=>t;
-  let tbl='<table class="ptable dense tree"><thead><tr><th class="txt"'+
+  /* 10.12 (владелец, «Ревью»): mod.eqCols — колонки чисел одной ширины (по самой узкой шапке «Без оценки»), шапки переносятся;
+     c.head — короткая подпись в шапке, полное имя — в подсказке */
+  let tbl='<table class="ptable dense tree'+(tcols&&mod.eqCols?' eqc':'')+'"><thead><tr><th class="txt"'+
     U.tipAttr({title:'Подразделение',text:'Три уровня вниз от «'+rootNode.name+'».\nГлубже — выберите строку и нажмите значок у её названия.'})+'>Подразделение</th>'+
     (tcols?tcols.map(c=>{const on=tsc===c;return '<th'+(c.val?' class="tsort'+(on?' on':'')+'" data-tsort="'+(on&&tsd<0?c.k+':a':on?'':c.k+':d')+'"':'')+
         U.tipAttr({title:c.name,text:c.tip+'\n'+(c.asof||(c.per?c.per.charAt(0).toUpperCase()+c.per.slice(1)+'. ':'')+asofN),note:c.val?(on?(tsd<0?'Сейчас — по убыванию. Клик — по возрастанию.':'Сейчас — по возрастанию. Клик — как в оргдереве.'):'Клик — сортировать по убыванию.'):null})+'>'+
-        esc(c.name)+(on?'<span class="ts-ar">'+(tsd<0?'↓':'↑')+'</span>':'')+(c.per?'<span class="th-per">'+esc(c.per)+'</span>':'')+'</th>'}).join('')
+        esc(c.head||c.name)+(on?'<span class="ts-ar">'+(tsd<0?'↓':'↑')+'</span>':'')+(c.per?'<span class="th-per">'+esc(c.per)+'</span>':'')+'</th>'}).join('')
     /* 27.10, Антон (вопрос 1): период — в подсказке шапки (метка в самой шапке расширяла таблицу и сжимала правую панель) */
     :tmets.map(m=>'<th class="tsort'+(tsm===m?' on':'')+'" data-tsort="'+(tsm===m&&tsd<0?m.key+':a':tsm===m?'':m.key+':d')+'"'+U.tipAttr({title:m.name+(perOf(m.key)?' — '+perOf(m.key):''),text:perTxt(m.key,noGoal((mod.colTips||{})[m.key]||U.metricText(m,1))),note:MONTHLY.has(m.key)?'За '+D.PER_MON+(D.PER_PART?' — месяц не закрыт':'')+'; то же значение, что точка этого месяца на графике. '+asofN:asofOf(m.key)})+'>'+esc((mod.colNames||{})[m.key]||m.short)+(tsm===m?'<span class="ts-ar">'+(tsd<0?'↓':'↑')+'</span>':'')+
       (D.isDev(m.key)?U.devTag(D.devStage(m.key),true):'')+(perOf(m.key)?'<span class="th-per">'+esc(perOf(m.key))+'</span>':'')+'</th>').join(''))+

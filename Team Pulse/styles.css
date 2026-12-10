@@ -2884,3 +2884,11 @@ mark.hl{background:var(--act-line);color:var(--act-ink);border-radius:2px;paddin
 /* заголовок рядом с ним сжимается (подпись переносится), а не выталкивает переключатель на вторую строку; совсем узко — перенос */
 .panel-h:has(>.mon-per-sw) .h-txt{flex:1 1 200px}
 .mon-per .tbl-note{margin-top:0}
+
+/* 10.12 (владелец, «Ревью»): колонки чисел таблицы подразделений — одной ширины, равной «Без оценки»
+   (последняя колонка: шапка в одну строку при её правом поле 24px); шапки переносятся по словам,
+   стрелка сортировки — внутри той же ширины. Название подразделения забирает остальное (th.txt width:100%). */
+#view .split-l .ptable.dense.eqc th:not(.txt),#view .split-l .ptable.dense.eqc td:not(.txt){width:var(--eqc-w);min-width:var(--eqc-w);max-width:var(--eqc-w)}
+#view .split-l .ptable.dense.eqc{--eqc-w:98px}
+#view .split-l .ptable.dense.eqc th:not(.txt){white-space:normal;overflow-wrap:normal;hyphens:manual}
+#view .split-l .ptable.dense.eqc th:last-child{white-space:nowrap}
