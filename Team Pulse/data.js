@@ -657,6 +657,17 @@ const SEG=(function(){
   return keys.length?{unit:g.unit,segment:g.segment,desc:g.desc,keys:keys}:null;
 })();
 if(SEG)METRIC_PRESETS.unshift({key:'seg',name:'По вашему сегменту',keys:SEG.keys});
+/* 17.12 (исправления в интерфейс.md): описание сегмента для четвёртой строки шапки — segment_desc из meta.seg как есть,
+   только для юнита, к которому оно относится (S.unit = путь юнита сегмента). Другой юнит, пустое описание, пробелы,
+   «null»/«undefined» — описания нет. Из кода сегмента не выводится; не зависит от рекомендованных метрик (SEG) */
+function segDesc(S){
+  const sg=REAL&&REAL.seg;
+  if(!sg||!S||!sg.unit)return '';
+  const d=String(sg.desc==null?'':sg.desc).trim();
+  if(!d||/^(null|undefined)$/i.test(d))return '';
+  const p=REAL.pick&&REAL.pick.path?REAL.pick.path(sg.unit):null;
+  return p&&p===S.unit?d:'';
+}
 
 function hiddenSet(S){
   const h=(S&&S.hiddenMetrics)||[];
@@ -3874,7 +3885,7 @@ function reviewData(lp){
   return reviewFromMix(mx,REAL.reviewVersion);
 }
 
-window.TPDATA={SEG,monWeekly,MW_N,REVIEW_SCALE,reviewData,reviewFromMix,REAL,bandN,MONTH_ABBR_GEN,MONTH_DAT,YEAR_START_EXT,WIN_FROM,WIN_TO,WIN_START,winSum,ASOF,PARTIAL,ASOF_LABEL,MATURING,matures,
+window.TPDATA={SEG,segDesc,monWeekly,MW_N,REVIEW_SCALE,reviewData,reviewFromMix,REAL,bandN,MONTH_ABBR_GEN,MONTH_DAT,YEAR_START_EXT,WIN_FROM,WIN_TO,WIN_START,winSum,ASOF,PARTIAL,ASOF_LABEL,MATURING,matures,
   SHOWN,OFF_SUBS,CLOSED_ONLY,closedOnly,lastIdx,PART_FLOW,partFlow,VERIFIED,VERIFIED_TIP,MISMATCH,MISMATCH_TIP,DIM,isStub,isDev,devStage,devPlan,DEV_PLAN,DEV_STAGES,PLAN_NOW,planCount,AUD_LABEL,kidsOf,defOf,unitsInScope,UNIT_WORDS,rowsOf,directNA,MIX_DIMS,MIX_BY_KEY,MIX_GROUPS,MIX_GROUP_COLOR,dimColor,GRADE_BY_SEN,MIX_LINKS,
   mixParts,mixCats,mixTree,bound,PICK,draftCount,mixMatrix,mixWeights,mixJoint,roundParts,roundMatrix,otherParts,
   PROF,SLICE_MAX,sliceable,sliceParse,sliceLabel,sliceShare,sliceGroups,aggregateSlice,lastValSlice,avgAge,HQ_LIGHT,HQN,hqLeaves,hqLight,HIRE_KINDS,hireKinds,monData,monKpi,monJudged,monCover,yoyMove,perSum,MPW,FLOW,SPM_FSM,MON_WEEKS,MON_MONTHS,

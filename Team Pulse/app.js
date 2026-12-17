@@ -381,6 +381,15 @@ function renderHead(){
      окно водопада — в его заголовке («с 1 декабря …») */
   if(ENV)html+=pilotChips();
   $('#chips').innerHTML=html;
+  /* 17.12 (исправления в интерфейс.md): четвёртая строка — описание сегмента текущего юнита (если есть) и подсказка
+     про настройку; название действия — фактическая надпись кнопки #btnSetup, клик — тот же openSetup() */
+  const sn=$('#segNote');
+  if(sn){
+    const sd=D.segDesc(S), bs=$('#btnSetup'), bl=(bs&&bs.textContent.trim())||'Настрой свой дашборд';
+    sn.innerHTML=(sd?'Твой сегмент определился как <b>'+esc(sd)+'</b>. В соответствии с этим сегментом предлагаем ознакомиться с метриками. ':'')+
+      'Ты всегда можешь переключить юнит на другой тебе доступный и добавить/убрать метрики для отображения по кнопке '+
+      '<button type="button" class="rh-note-act" data-setup="1" aria-haspopup="dialog">«'+esc(bl)+'»</button>.';
+  }
   const fr=$('#freshness');
   /* 20.10: последний месяц — текущий, данные по дату данных; закрыт — как раньше */
   if(fr)fr.innerHTML='<span class="dot"></span>'+(D.PARTIAL?'данные на <b>'+esc(D.ASOF_LABEL)+'</b>':'закрытый месяц <b>'+esc(D.CMP.cur)+'</b>');
@@ -861,7 +870,7 @@ function render(keepScroll,quiet){
       /*split:*/: D.partsWait(S.tab).length ? partWaitView(S.tab)/*:split*/
       : SC.renderBlock(S,expanded,mixOpen,{tq,split:{mode:splitUnit===S.unit?splitMode:null,share:splitShare}});
   }finally{if(G.lazy)G.lazy(false)}
-  tidyText($('#view'));tidyText($('#chips'));
+  tidyText($('#view'));tidyText($('#chips'));tidyText($('#segNote'));
   /* true — проиграть анимацию появления графиков */
   capSplit();
   G.remeasure($('#view'),!quiet);
@@ -1087,7 +1096,7 @@ on(document,'click',e=>{
   if(t.closest('#pulseToHelp')){pulse(false);tourStart(S.tab==='onepager'?'onepager':'block');return}
 
   /* модалки и кнопки шапки */
-  if(t.closest('#btnSetup')){openSetup();return}
+  if(t.closest('#btnSetup')||t.closest('[data-setup]')){openSetup();return}
   if(t.closest('#btnApply')){applySetup();return}
   if(t.closest('[data-asgo]')){viewAs($('#asQ').value);return}
   if(t.closest('[data-asoff]')){viewAs('');return}

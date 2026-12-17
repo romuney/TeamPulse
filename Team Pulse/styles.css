@@ -150,6 +150,14 @@ button,select,input,textarea{font-family:inherit}
 
 /* чипы активных фильтров */
 .chips{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+/* 17.12: четвёртая строка шапки — пояснение сегмента; переносится естественно, действие — ссылка-кнопка в тексте */
+.rh-note{margin-top:10px;max-width:880px;font-size:var(--fs-body);line-height:1.45;color:var(--ink2);overflow-wrap:anywhere}
+.rh-note:empty{display:none}
+.rh-note b{color:var(--ink);font-weight:var(--fw-bold)}
+.rh-note-act{display:inline;border:0;background:transparent;padding:0 2px;margin:0 -2px;font:inherit;font-weight:var(--fw-bold);color:var(--act);
+  cursor:pointer;text-decoration:underline;text-underline-offset:2px;border-radius:var(--r2)}
+.rh-note-act:hover{background:var(--blue-bg)}
+.rh-note-act:focus-visible{outline:1.5px solid var(--act);outline-offset:1px}
 .chip{display:inline-flex;align-items:center;gap:7px;border-radius:var(--r-pill);padding:5px 12px;font-size:12px;font-weight:var(--fw-bold);background:var(--blue-bg);color:var(--act-ink);border:1px solid var(--act-line)}
 .chip .x{width:14px;height:14px;border-radius:50%;border:0;background:rgba(36,95,212,.14);color:var(--act-ink);font-size:11px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}
 .chip .x:hover{background:rgba(36,95,212,.28)}
