@@ -16,7 +16,7 @@ chart = next((ROOT / 'Поставка — TeamPulse Hub').glob('3. *.js')).read
 
 SEGS = {
     '': {'u': 'R', 's': 'top', 'sd': 'Топ-руководитель', 'm': 'turnover_y,regret'},       # сам администратор
-    'ivanov': {'u': 'R', 's': 'hiring_lead', 'sd': 'Руководитель с активным наймом', 'm': 'hire,vac_open'},
+    'ivanov': {'u': 'A', 's': 'hiring_lead', 'sd': 'Руководитель с активным наймом', 'm': 'hire,vac_open'},
     'petrov': {'u': '', 's': '', 'sd': '', 'm': ''},                                        # не руководитель
     'sidorov': {'u': 'A', 's': 'line', 'sd': '', 'm': 'nothing_known'},                    # сегмент без известных метрик
 }
@@ -79,6 +79,20 @@ with sync_playwright() as p:
     view_as('ivanov')
     assert 'turnover' not in tabs() and 'hiring' in tabs(), tabs()
     r, a = setup_on(); assert r == ['hire', 'vac_open'], r
+    # 18.12-б: юнит отчёта (по умолчанию — R) не совпадает с юнитом сегмента (A) — строка про настройку всё равно с сегментом
+    assert fr.evaluate('TPDATA.REAL.pick.path("A")') != fr.evaluate('TPDATA.DEFAULT_STATE.unit')
+    expect(ch.locator('#segNote')).to_contain_text('Твой сегмент определился как Руководитель с активным наймом')
+    # выбор метрик по сегменту в настройках: пресет есть и подсвечен, «Всё» → пресет возвращает ровно набор сегмента
+    ch.locator('#btnSetup').click()
+    pre = lambda: ch.locator('#optPreset [data-mpreset].on').evaluate_all('es=>es.map(e=>e.dataset.mpreset)')
+    expect(ch.locator('#optPreset [data-mpreset="seg"]')).to_have_text('По вашему сегменту')
+    assert pre() == ['seg'], pre()
+    ch.locator('#optPreset [data-mpreset="all"]').click(); assert pre() == ['all'] and on() == allk()
+    ch.locator('#optPreset [data-mpreset="seg"]').click(); assert pre() == ['seg'] and on() == ['hire', 'vac_open'], (pre(), on())
+    ch.locator('#metricPick [data-mtoggle="regret"]').click(); assert pre() == [], pre()   # своя комбинация — пресет гаснет
+    ch.locator('#optPreset [data-mpreset="seg"]').click(); ch.locator('#btnApply').click(); pg.wait_for_timeout(300)
+    assert 'turnover' not in tabs() and 'hiring' in tabs(), tabs()
+    assert fr.evaluate('TPDATA.activePreset({hiddenMetrics:__pvtState.tp.S.hiddenMetrics})') == 'seg'
     seg = ch.locator('.chip.as.seg')
     expect(seg).to_have_text('Сегмент: Руководитель с активным наймом')
     if os.getenv('SHOT'):
@@ -98,6 +112,9 @@ with sync_playwright() as p:
     assert tabs() == tabs_all, tabs()
     r, a = setup_on(); assert r == a, 'без сегмента — всё'
     expect(ch.locator('.chip.as.seg')).to_have_text('Сегмент: не определён')
+    ch.locator('#btnSetup').click(); assert ch.locator('#optPreset [data-mpreset="seg"]').count() == 0, 'без сегмента пресета нет'
+    ch.locator('#btnCancel, [data-close]').first.click()
+    assert 'сегмент' not in ch.locator('#segNote').inner_text()
     assert 'не руководитель' in ch.locator('.chip.as.seg').get_attribute('data-tip')
 
     # 3. глазами sidorov (сегмент без известных метрик): все вкладки, код сегмента и пояснение
@@ -112,6 +129,10 @@ with sync_playwright() as p:
     assert tabs() == tabs_all, ('свой набор администратора не вернулся', tabs())
     assert ch.locator('.chip.as').count() == 0
     r, a = setup_on(); assert r == a, r
+    # свой сегмент администратора: пресет — его ключи, строка — его описание
+    ch.locator('#btnSetup').click(); ch.locator('#optPreset [data-mpreset="seg"]').click(); assert on() == ['regret', 'turnover_y'], on()
+    ch.locator('#btnCancel, [data-close]').first.click()
+    expect(ch.locator('#segNote')).to_contain_text('Твой сегмент определился как Топ-руководитель')
 
     # 5. открытая вкладка, которой у сегмента нет, уводит на One-pager без ошибок
     ch.locator('#navBlocks [data-tab="turnover"]').click()

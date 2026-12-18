@@ -1,4 +1,5 @@
-"""17.12 (исправления в интерфейс.md): четвёртая строка шапки — описание сегмента текущего юнита и подсказка про настройку.
+"""17.12 (исправления в интерфейс.md): четвёртая строка шапки — описание сегмента и подсказка про настройку.
+18.12-б: сегмент — свойство логина, показывается на любом юните (у логина с полным доступом юнит по умолчанию — компания).
 Синтетический ответ fixture_server раздельной поставки (без корпоративных данных) + meta.seg; макет на real.js.
 usage: python seg_note_browser.py   (CHROMIUM_PATH — необязательный путь к браузеру)
 """
@@ -76,15 +77,16 @@ try:
         pg.keyboard.press('Enter'); assert not pg.locator('#setupOvl').evaluate("e=>e.classList.contains('hidden')")
         pg.locator('#btnCancel').click(); act.focus(); pg.keyboard.press('Space')
         assert not pg.locator('#setupOvl').evaluate("e=>e.classList.contains('hidden')"); pg.locator('#btnCancel').click()
-        # смена юнита: у другого юнита описания нет — общий текст; назад — снова описание
+        # смена юнита: сегмент логина остаётся в строке (18.12-б)
         pa = pg.evaluate("()=>TPDATA.REAL.pick.path('A')"); assert pa
         pg.evaluate("p=>{history.replaceState(null,'','?tour=0&unit='+encodeURIComponent(p))}", pa); pg.reload(); pg.locator('#segNote').wait_for()
-        t = note(pg); assert t.startswith(GENERAL) and DESC not in t, t; clean(t, 'seg→A')
+        t = note(pg); assert t.startswith('Твой сегмент определился как ' + DESC), t; clean(t, 'seg→A')
         assert not errs, errs; pg.close()
-        # 2. описание при пустом наборе метрик всё равно показывается (условие — только segment_desc)
-        pg, errs = open_page('nokeys'); assert note(pg).startswith('Твой сегмент определился как ' + DESC), note(pg); assert not errs, errs; pg.close()
-        # 3. описание относится к другому юниту, пусто, пробелы, «null», NULL, нет seg — только общий текст
-        for name in ('other', 'empty', 'spaces', 'nullstr', 'nullval', 'old'):
+        # 2. описание при пустом наборе метрик и юнит сегмента не тот, что открыт по умолчанию, — описание всё равно есть
+        for name in ('nokeys', 'other'):
+            pg, errs = open_page(name); assert note(pg).startswith('Твой сегмент определился как ' + DESC), (name, note(pg)); assert not errs, errs; pg.close()
+        # 3. пусто, пробелы, «null», NULL, нет seg — только общий текст
+        for name in ('empty', 'spaces', 'nullstr', 'nullval', 'old'):
             pg, errs = open_page(name); t = note(pg)
             assert t.startswith(GENERAL) and 'сегмент' not in t, (name, t); clean(t, name)
             assert pg.locator('#segNote [data-setup]').count() == 1, name
@@ -101,7 +103,7 @@ try:
             pg.screenshot(path=f'/tmp/seg_note_{w}.png', clip={'x': 0, 'y': 0, 'width': w, 'height': 360})
             assert not errs, (w, errs); pg.close()
         b.close()
-    print('PASS: четвёртая строка шапки — описание сегмента текущего юнита или только общий текст (другой юнит, пусто, пробелы, '
+    print('PASS: четвёртая строка шапки — описание сегмента логина на любом юните или только общий текст (пусто, пробелы, '
           'null, нет seg), название = кнопка, клик/Enter/пробел открывают окно настроек, перенос на 1440/768/420 без наложений')
 finally:
     srv.shutdown(); srv.server_close()
