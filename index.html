@@ -3715,7 +3715,9 @@ const SEG=(function(){
   if(!g||!g.segment)return null;
   /* 08.12 (ТЗ segments.md, п. 4–5): ключи — только внутренние ключи метрик; повтор — один раз; неизвестные — пропуск;
      ни одного известного (в т. ч. нечитаемый формат) — рекомендаций нет, всё как раньше. segment_desc не используется */
-  const keys=g.metrics.map(k=>String(k).replace(/[\[\]{}"'\s]/g,'')).filter((k,i,a)=>METRIC_BY_KEY[k]&&a.indexOf(k)===i);
+  /* 18.12-в: ключ в записи «блок__метрика» (ai__penetration, ai__wau — как в ТЗ) — тот же ключ с одним подчёркиванием */
+  const keys=g.metrics.map(k=>{const t=String(k).replace(/[\[\]{}"'\s]/g,''), u=t.replace(/_{2,}/g,'_');return METRIC_BY_KEY[t]||!METRIC_BY_KEY[u]?t:u})
+    .filter((k,i,a)=>METRIC_BY_KEY[k]&&a.indexOf(k)===i);
   return keys.length?{unit:g.unit,segment:g.segment,desc:g.desc,keys:keys}:null;
 })();
 if(SEG)METRIC_PRESETS.unshift({key:'seg',name:'По вашему сегменту',keys:SEG.keys});
@@ -3762,7 +3764,10 @@ function metricVisible(key,S){
 function visibleMetricsOfBlock(bk,S){return metricsOfBlock(bk).filter(m=>metricVisible(m.key,S))}
 /* блок без единой показанной метрики уходит и из OnePager, и из навигации */
 /* поставка 106: у AI месячных метрик нет — вкладка живёт на недельном ряду, в навигации она всегда */
-function blockVisible(bk,S){return bk==='ai'||bk==='review'||visibleMetricsOfBlock(bk,S).length>0}
+/* 18.12-в (исправления в интерфейс.md, «AI инструменты»): AI — тем же механизмом, что остальные вкладки: видна, пока включён
+   хотя бы один из её графиков (галочки «Проникновение AI» / «Активные пользователи AI (WAU)», AI_CHARTS). Набор при входе —
+   сегмент руководителя (DEFAULT_STATE.hiddenMetrics): нет в нём ни одной метрики AI — вкладки нет. Ревью — исключение */
+function blockVisible(bk,S){return bk==='review'||(bk==='ai'?aiChartsOn(S).length>0:visibleMetricsOfBlock(bk,S).length>0)}
 function visibleBlocks(S){return BLOCKS.filter(b=>blockVisible(b.key,S))}
 /* 12.11, п. 1 и 11: графики AI (вкладка AI и One Pager) включаются в «Настрой свой дашборд» теми же галочками метрик;
    ключи — ai_penetration и ai_wau (метрики описания недельного ряда) */

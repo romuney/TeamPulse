@@ -689,6 +689,20 @@ checks.push(['пустой блок исчез из one-pager',!/id="op-tgrowth"
 checks.push(['пустой блок исчез из навигации',!/T-рост/.test(A.nav())]);
 checks.push(['вкладка пустого блока уводит на one-pager',A.tab()==='onepager']);
 
+/* 18.12-в: вкладка AI видна, пока включена хотя бы одна из двух её галочек; ревью — всегда; остальные — как были */
+{
+  const vis=h=>D.blockVisible('ai',{hiddenMetrics:h}), ai=['ai_penetration','ai_wau'];
+  checks.push(['AI: обе галочки — видна, одна любая — видна, ни одной — скрыта (и в меню, и в списке вкладок)',
+    vis([])&&vis(['ai_wau'])&&vis(['ai_penetration'])&&!vis(ai)&&
+    !D.visibleBlocks({hiddenMetrics:ai}).some(b=>b.key==='ai')&&D.visibleBlocks({hiddenMetrics:[]}).some(b=>b.key==='ai')]);
+  checks.push(['AI: пресет без метрик AI («Минимум») скрывает вкладку, «Всё» возвращает; ревью видно при любом наборе',
+    !vis(D.hiddenForPreset('min'))&&vis(D.hiddenForPreset('all'))&&
+    D.blockVisible('review',{hiddenMetrics:D.METRICS.map(m=>m.key)})]);
+  A.hide(ai);A.go('ai',null);
+  checks.push(['AI: открытая вкладка при выключенных галочках уводит на one-pager',A.tab()==='onepager']);
+  A.hide([]);
+}
+
 /* полный прогон всех экранов на урезанном наборе метрик */
 A.hide(D.hiddenForPreset('min'));
 let hidBad=0;

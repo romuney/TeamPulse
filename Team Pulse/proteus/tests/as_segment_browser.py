@@ -19,6 +19,7 @@ SEGS = {
     'ivanov': {'u': 'A', 's': 'hiring_lead', 'sd': 'Руководитель с активным наймом', 'm': 'hire,vac_open'},
     'petrov': {'u': '', 's': '', 'sd': '', 'm': ''},                                        # не руководитель
     'sidorov': {'u': 'A', 's': 'line', 'sd': '', 'm': 'nothing_known'},                    # сегмент без известных метрик
+    'aiuser': {'u': 'A', 's': 'ai_lead', 'sd': 'Руководитель AI-направления', 'm': 'hire,ai__wau'},  # ключ как в ТЗ: ai__wau
 }
 def response(login):
     rows = fx['dataset']('all', [], rich=True)
@@ -134,6 +135,31 @@ with sync_playwright() as p:
     ch.locator('#btnCancel, [data-close]').first.click()
     expect(ch.locator('#segNote')).to_contain_text('Твой сегмент определился как Топ-руководитель')
 
+    # 18.12-в, «AI инструменты»: вкладка — по галочкам своих графиков и по сегменту
+    assert 'ai' not in tabs_admin_seg, 'у сегмента администратора нет метрик AI — вкладки нет'
+    assert 'ai' in tabs_all and 'review' in tabs_all
+    view_as('ivanov'); assert 'ai' not in tabs() and 'review' in tabs(), tabs()     # в сегменте нет AI; ревью — всегда
+    view_as('aiuser'); assert 'ai' in tabs(), tabs()                                  # ai__wau в сегменте
+    ch.locator('#btnSetup').click()
+    st = lambda k: 'on' in (ch.locator(f'#metricPick [data-mtoggle="{k}"]').get_attribute('class') or '')
+    assert st('ai_wau') and not st('ai_penetration'), 'галочки AI — по сегменту'
+    ch.locator('#btnCancel, [data-close]').first.click()
+    ch.locator('#navBlocks [data-tab="ai"]').click(); pg.wait_for_timeout(200)
+    assert fr.evaluate('__pvtState.tp.S.tab') == 'ai'
+    def toggle(*keys):
+        ch.locator('#btnSetup').click()
+        for k in keys: ch.locator(f'#metricPick [data-mtoggle="{k}"]').click()
+        ch.locator('#btnApply').click(); pg.wait_for_timeout(300)
+    toggle('ai_wau')                                                                  # ни одной галочки AI
+    assert 'ai' not in tabs() and fr.evaluate('__pvtState.tp.S.tab') == 'onepager', (tabs(), 'активная AI → One-pager')
+    toggle('ai_penetration'); assert 'ai' in tabs(), 'одна галочка — вкладка есть'
+    ch.locator('#btnSetup').click(); assert st('ai_penetration') and not st('ai_wau'), 'состояние галочек сохранилось'
+    ch.locator('#btnCancel, [data-close]').first.click()
+    toggle('ai_wau'); assert 'ai' in tabs()                                           # обе
+    ch.locator('#navBlocks [data-tab="ai"]').click(); pg.wait_for_timeout(200)
+    expect(ch.locator('#view')).to_contain_text('Проникновение AI по неделям')
+    ch.locator('.chip.as [data-asoff]').click(); settle('')
+
     # 5. открытая вкладка, которой у сегмента нет, уводит на One-pager без ошибок
     ch.locator('#navBlocks [data-tab="turnover"]').click()
     view_as('ivanov')
@@ -141,5 +167,6 @@ with sync_playwright() as p:
     assert not errs, errs
     b.close()
 srv.shutdown()
-print('PASS: «Смотреть как»: вкладки и метрики — по сегменту выбранного логина (нет сегмента или ключей — всё), чип «Сегмент: …» '
+print('PASS: AI — по своим галочкам и сегменту (ни одной — нет вкладки и уход на One-pager, одна — есть), ревью всегда; '
+      '«Смотреть как»: вкладки и метрики — по сегменту выбранного логина (нет сегмента или ключей — всё), чип «Сегмент: …» '
       'с кодом, юнитом и вкладками, строка в окне настройки, «Сбросить» — к его сегменту, возврат к себе — свой набор')
