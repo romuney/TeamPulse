@@ -235,7 +235,19 @@ function arrive(){
     const ui=STORE.ui||{};
     tq=ui.tq||'';splitMode=ui.splitMode==='charts'||ui.splitMode==='both'?ui.splitMode:null;splitUnit=ui.splitUnit||null;splitShare=ui.splitShare!=null?ui.splitShare:null;
     if(prev.unit!==S.unit){S.selNode=null;expanded.clear();openRows.clear();tq=''}
+    /* 18.12 («Смотреть как пользователь» учитывает сегментацию): сменился логин, чьими глазами посчитан ответ, — набор
+       метрик, а с ним и вкладки, берём как при входе этого логина: метрики его сегмента (DEFAULT_STATE.hiddenMetrics уже
+       посчитан по meta.seg нового ответа), сегмента нет — всё. Свой набор администратора запоминаем при уходе в чужие
+       глаза и возвращаем при «Вернуться к себе». Смена сравнивается по ответам, а не по запросу: возврат с экрана
+       «Логин не видит отчёт» идёт мимо request() */
+    const asNow=D.REAL.asLogin||'', asWas=STORE.asSeen;
+    if(asWas!=null&&asWas!==asNow){
+      if(!asWas)STORE.ownHidden=(prev.hiddenMetrics||[]).slice();
+      if(!asNow&&STORE.ownHidden){S.hiddenMetrics=D.sanitizeHidden(STORE.ownHidden);STORE.ownHidden=null}
+      else S.hiddenMetrics=D.DEFAULT_STATE.hiddenMetrics.slice();
+    }
   }
+  STORE.asSeen=D.REAL.asLogin||'';
   const pend=STORE.pending;
   /* 12.11, п. 4: ответ на запрос, по которому уже показана «Ответ не пришёл за 45 секунд», всё-таки пришёл — плашка
      снимается: она говорит о состоянии текущего запроса, а не о прошлой неудаче */
@@ -349,7 +361,7 @@ function renderHead(){
   /* 12.11-д: администратор смотрит чужими глазами — первым чипом, с крестиком «вернуться к себе» */
   let html=(ENV&&D.REAL&&D.REAL.adm&&D.REAL.asLogin?'<span class="chip as"'+U.tipAttr({title:'Смотреть как пользователь',
     text:'Отчёт посчитан так, как его видит логин «'+D.REAL.asLogin+'»: его подразделения, юнит по умолчанию и цифры. Крестик — вернуться к себе.'})+
-    '>Глазами: <b>'+esc(D.REAL.asLogin)+'</b><button class="x" data-asoff="1"'+U.tipAttr({title:'Вернуться к себе'})+'>×</button></span>':'')+chips.map(c=>'<span class="chip">'+esc(c.label)+'<button class="x" data-unchip="'+c.k+'"'+
+    '>Глазами: <b>'+esc(D.REAL.asLogin)+'</b><button class="x" data-asoff="1"'+U.tipAttr({title:'Вернуться к себе'})+'>×</button></span>'+asSegChip():'')+chips.map(c=>'<span class="chip">'+esc(c.label)+'<button class="x" data-unchip="'+c.k+'"'+
     U.tipAttr({title:'Снять фильтр',text:c.label})+'>×</button></span>').join('');
   /* поставка 117 (владелец: «у нас есть база — при наведении расшифровка: похожие по численности подразделения с учётом
      фильтров»): чип называет базу этого отчёта — группу численности; без базы — с чем сравниваем вместо неё */
@@ -533,8 +545,25 @@ function asGrp(){
   g.classList.toggle('hidden',!on);
   if(!on)return;
   const cur=D.REAL.asLogin;
-  $('#asNow').innerHTML=cur?'Сейчас отчёт — глазами <b>'+esc(cur)+'</b>. <button class="lnk" data-asoff="1">Вернуться к себе</button>':'';
+  /* 18.12: и сегмент этого логина — по нему включены метрики и вкладки */
+  const sv=cur?D.segOfViewer():null;
+  $('#asNow').innerHTML=cur?'Сейчас отчёт — глазами <b>'+esc(cur)+'</b>'+(sv?', сегмент: <b>'+esc(sv.code?(sv.desc||sv.code):'не определён')+'</b>':'')+
+    '. <button class="lnk" data-asoff="1">Вернуться к себе</button>':'';
   $('#asQ').value='';
+}
+/* 18.12: чип рядом с «Глазами: логин» — к какому сегменту отнесён этот логин и какие вкладки ему открыты при входе
+   (набор сегмента — DEFAULT_STATE.hiddenMetrics ответа, посчитанного его глазами). Старый ответ без meta.seg — чипа нет */
+function asSegChip(){
+  const v=D.segOfViewer();
+  if(!v)return '';
+  const who='«'+D.REAL.asLogin+'»', tabs=D.visibleBlocks(Object.assign({},S,{hiddenMetrics:D.DEFAULT_STATE.hiddenMetrics})).map(b=>b.name);
+  const lines=v.code?['Сегмент: **'+(v.desc||v.code)+'**'+(v.desc?' (код '+v.code+')':'')+'.']
+    :['Сегмент не определён: логин '+who+' не руководитель или его юнит не размечен.'];
+  if(v.code&&v.unitName)lines.push('Определён по юниту, где он руководитель: '+v.unitName+'.');
+  lines.push(v.recs?'При входе у него включены метрики сегмента — видны вкладки:'
+    :(v.code?'Рекомендованных метрик у сегмента нет — при входе видны все вкладки:':'При входе видны все вкладки:'));
+  return '<span class="chip as seg"'+U.tipAttr({title:'Сегмент логина '+who,text:lines.join('\n'),list:tabs})+'>Сегмент: <b>'+
+    esc(v.code?(v.desc||v.code):'не определён')+'</b></span>';
 }
 function viewAs(login){
   const l=String(login||'').trim().toLowerCase();

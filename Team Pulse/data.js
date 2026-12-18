@@ -668,6 +668,17 @@ function segDesc(S){
   const p=REAL.pick&&REAL.pick.path?REAL.pick.path(sg.unit):null;
   return p&&p===S.unit?d:'';
 }
+/* 18.12 («Смотреть как пользователь» учитывает сегментацию): к какому сегменту отнесён логин, чьими глазами посчитан
+   ответ, — для чипа в шапке. meta.seg датасет считает по me() (своему логину или логину «Смотреть как»): код и описание
+   как есть, юнит сегмента — путь meta.seg.u, recs — рекомендованы ли метрики (SEG: есть известные ключи). Старый ответ
+   без meta.seg — null (сказать нечего) */
+function segOfViewer(){
+  const sv=REAL&&REAL.seg;
+  if(!sv)return null;
+  const cl=x=>{const t=String(x==null?'':x).trim();return /^(null|undefined)$/i.test(t)?'':t};
+  const p=sv.unit&&REAL.pick&&REAL.pick.path?REAL.pick.path(sv.unit):null;
+  return {code:cl(sv.segment),desc:cl(sv.desc),unit:p||'',unitName:p&&NODE_BY_PATH[p]?NODE_BY_PATH[p].name:'',recs:!!SEG};
+}
 
 function hiddenSet(S){
   const h=(S&&S.hiddenMetrics)||[];
@@ -3885,7 +3896,7 @@ function reviewData(lp){
   return reviewFromMix(mx,REAL.reviewVersion);
 }
 
-window.TPDATA={SEG,segDesc,monWeekly,MW_N,REVIEW_SCALE,reviewData,reviewFromMix,REAL,bandN,MONTH_ABBR_GEN,MONTH_DAT,YEAR_START_EXT,WIN_FROM,WIN_TO,WIN_START,winSum,ASOF,PARTIAL,ASOF_LABEL,MATURING,matures,
+window.TPDATA={SEG,segDesc,segOfViewer,monWeekly,MW_N,REVIEW_SCALE,reviewData,reviewFromMix,REAL,bandN,MONTH_ABBR_GEN,MONTH_DAT,YEAR_START_EXT,WIN_FROM,WIN_TO,WIN_START,winSum,ASOF,PARTIAL,ASOF_LABEL,MATURING,matures,
   SHOWN,OFF_SUBS,CLOSED_ONLY,closedOnly,lastIdx,PART_FLOW,partFlow,VERIFIED,VERIFIED_TIP,MISMATCH,MISMATCH_TIP,DIM,isStub,isDev,devStage,devPlan,DEV_PLAN,DEV_STAGES,PLAN_NOW,planCount,AUD_LABEL,kidsOf,defOf,unitsInScope,UNIT_WORDS,rowsOf,directNA,MIX_DIMS,MIX_BY_KEY,MIX_GROUPS,MIX_GROUP_COLOR,dimColor,GRADE_BY_SEN,MIX_LINKS,
   mixParts,mixCats,mixTree,bound,PICK,draftCount,mixMatrix,mixWeights,mixJoint,roundParts,roundMatrix,otherParts,
   PROF,SLICE_MAX,sliceable,sliceParse,sliceLabel,sliceShare,sliceGroups,aggregateSlice,lastValSlice,avgAge,HQ_LIGHT,HQN,hqLeaves,hqLight,HIRE_KINDS,hireKinds,monData,monKpi,monJudged,monCover,yoyMove,perSum,MPW,FLOW,SPM_FSM,MON_WEEKS,MON_MONTHS,
