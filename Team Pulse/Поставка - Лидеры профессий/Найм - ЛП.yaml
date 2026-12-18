@@ -1,0 +1,183 @@
+title: Найм - ЛП
+paragraphs:
+  - sid: 019fd0f6-9386-7567-8fc4-657f1e92b9ca
+    title: Untitled 38
+    shebang: gp
+    code: "\r\nselect prod_v_dds_dic.employee_specialization.employee_specialization_dk\r\n, prod_v_dds_dic.employee_specialization.employee_specialization_desc\r\n,prod_v_dds_dic.employee_specialization.employee_profession_dk as profession_dk\r\n,prod_v_dds_dic.EMPLOYEE_PROFESSION.employee_profession_nm as profession_name\r\n\r\n\r\nfrom prod_v_dds_dic.EMPLOYEE_SPECIALIZATION \r\nleft join prod_v_dds_dic.EMPLOYEE_PROFESSION\r\non prod_v_dds_dic.employee_specialization.employee_profession_dk = prod_v_dds_dic.EMPLOYEE_PROFESSION.employee_profession_dk\r\nand prod_v_dds_dic.EMPLOYEE_PROFESSION.valid_to_dttm = '5999-01-01 00:00:00'\r\nand prod_v_dds_dic.EMPLOYEE_PROFESSION.deleted_flg=0\r\n\r\n\r\nwhere prod_v_dds_dic.EMPLOYEE_SPECIALIZATION.valid_to_dttm = '5999-01-01 00:00:00' \r\nand prod_v_dds_dic.EMPLOYEE_SPECIALIZATION.deleted_flg=0 \r\n--and prod_v_dds_dic.EMPLOYEE_SPECIALIZATION.employee_profession_dk is not null\r\n;\r\n\r\n-- select * from prod_v_dds_dic.EMPLOYEE_PROFESSION  \r\n-- where valid_to_dttm = '5999-01-01 00:00:00' and deleted_flg=0;\r\n-- select *  from prod_v_dds_dic.EMPLOYEE_SPECIALIZATION \r\n"
+    isEnabled: true
+  - sid: 019e733c-e097-7d93-8434-5ff098a8e02d
+    title: tables_wait
+    shebang: python_condition
+    code: "\r\n# Произведена автозамена tf на tactuality\n\r\nimport tactuality\n\r\ntactuality.tables_wait([\r\n     'usr_cross_data.hr_executive_proteus'\r\n    ], gp_service='cross'\r\n)"
+    isEnabled: true
+    color: "#FDC454"
+  - sid: 019e4ab9-f120-74ee-a8a4-6888a2e32e9d
+    title: Untitled 3
+    shebang: gp
+    code: "drop table if exists specialization_profession;\r\ncreate table specialization_profession as\r\n\r\n-- select prod_v_dds_dic.employee_specialization.employee_specialization_dk\r\n-- , prod_v_dds_dic.employee_specialization.employee_specialization_desc\r\n-- ,prod_v_dds_dic.employee_specialization.profession_dk\r\n-- ,prod_v_dds_dic.profession.profession_name\r\n\r\n-- from   prod_v_dds_dic.employee_specialization  \r\n-- left join prod_v_dds_dic.profession\r\n-- on  prod_v_dds_dic.employee_specialization.profession_dk = prod_v_dds_dic.profession.profession_dk\r\n-- where 1=1\r\n-- and prod_v_dds_dic.employee_specialization.valid_to_dttm = '5999-01-01 00:00:00' \r\n-- and prod_v_dds_dic.employee_specialization.deleted_flg=0\r\n-- and prod_v_dds_dic.employee_specialization.profession_dk is not null\r\n\r\n-- ;\r\nselect prod_v_dds_dic.employee_specialization.employee_specialization_dk\r\n, prod_v_dds_dic.employee_specialization.employee_specialization_desc\r\n,prod_v_dds_dic.employee_specialization.employee_profession_dk as profession_dk\r\n,prod_v_dds_dic.EMPLOYEE_PROFESSION.employee_profession_nm as profession_name\r\n\r\n\r\nfrom prod_v_dds_dic.EMPLOYEE_SPECIALIZATION \r\nleft join prod_v_dds_dic.EMPLOYEE_PROFESSION\r\non prod_v_dds_dic.employee_specialization.employee_profession_dk = prod_v_dds_dic.EMPLOYEE_PROFESSION.employee_profession_dk\r\nand prod_v_dds_dic.EMPLOYEE_PROFESSION.valid_to_dttm = '5999-01-01 00:00:00'\r\nand prod_v_dds_dic.EMPLOYEE_PROFESSION.deleted_flg=0\r\n\r\n\r\nwhere prod_v_dds_dic.EMPLOYEE_SPECIALIZATION.valid_to_dttm = '5999-01-01 00:00:00' \r\nand prod_v_dds_dic.EMPLOYEE_SPECIALIZATION.deleted_flg=0 \r\nand prod_v_dds_dic.EMPLOYEE_SPECIALIZATION.employee_profession_dk is not null\r\n;\r\nselect * from specialization_profession --where   profession_name ='Golang'"
+    isEnabled: true
+  - sid: 019e4ab1-76eb-7412-a5c1-14b556859e47
+    title: Untitled 1
+    shebang: gp
+    code: "drop table if exists naym_empl;\r\ncreate table naym_empl as\r\n\r\nSELECT  \r\n      DATE_TRUNC('month', calendar_dt::DATE)::DATE     AS month_dt,\r\n     -- Атрибуты сотрудника\r\n        COALESCE(NULLIF(employee_specialization_desc::TEXT, '-'), 'n/a')   AS employee_specialization_desc,\r\n        COALESCE(NULLIF(emp_specialization_dk::TEXT, '-'), 'n/a')          AS emp_specialization_dk,\r\n        COALESCE(NULLIF(source_type_nm::TEXT, '-'), 'n/a')                 AS source_type_nm, -- канал\r\n        COALESCE(NULLIF(grade::TEXT, '-'), 'n/a')                          AS grade,\r\n        COALESCE(NULLIF(seniority::TEXT, '-'), 'n/a')                      AS seniority,\r\n        mdm_employee_rk\r\n    \r\n    FROM usr_cross_data.hr_executive_proteus\r\n    \r\n    WHERE \r\n      lvl2_mapped_management_unit_rk IS NOT NULL \r\n      AND calendar_dt::DATE>=DATE_TRUNC('year', CURRENT_DATE - INTERVAL '1 years')::DATE\r\n      and (transfer_candidate_flg  =1 or  transfer_internal_flg =1 or (hire_flg =1 and active_type_nm='Активная'))\r\n\r\n;\r\nselect * from naym_empl where emp_specialization_dk = '40' --limit 100;  1283172  01.06.2026\r\n"
+    isEnabled: true
+  - sid: 019e4ab8-e82c-71f3-be3b-45730df92cb8
+    title: Untitled 2
+    shebang: gp
+    code: "drop table if exists naym;\r\ncreate table naym as\r\n\r\nselect naym_empl.month_dt\r\n,naym_empl.source_type_nm\r\n--,naym_empl.grade\r\n,case \r\nwhen naym_empl.seniority in ('Intern','Junior+', 'Junior' )  then 'Junior'\r\nwhen naym_empl.seniority in ('Middle+','Middle'  ) then 'Middle'\r\nwhen naym_empl.seniority in ( 'Senior+','Lead','Senior','Chief')  then 'Senior/Lead'\r\nelse naym_empl.seniority end as seniority\r\n,specialization_profession.profession_name\r\n, count (mdm_employee_rk) as naym_amt\r\n\r\nfrom naym_empl\r\nLEFT JOIN specialization_profession \r\nON naym_empl.emp_specialization_dk::TEXT = specialization_profession.employee_specialization_dk::TEXT\r\n\r\nwhere\r\n   specialization_profession.profession_name is not null\r\n\r\n group by 1,2,3,4\r\n ;\r\n\r\n select * from naym  where   profession_name ='Golang'  \r\n"
+    isEnabled: true
+  - sid: 019e4abe-9830-72ea-800b-03a8aca68159
+    title: Untitled 4
+    shebang: gp
+    code: "drop table if exists scelet;\r\ncreate table scelet as\r\n\r\n\r\nwith a as (\r\nselect distinct month_dt\r\nfrom naym\r\n)\r\n, s as (\r\nselect distinct profession_name\r\nfrom naym\r\n)\r\n,d as (\r\nselect distinct source_type_nm\r\nfrom naym\r\n)\r\n,f as  ( \r\nselect distinct seniority\r\nfrom naym\r\n)\r\n\r\n\r\n\r\nselect a.month_dt , s.profession_name ,  d.source_type_nm , f.seniority\r\nfrom a \r\nleft join s\r\non 1=1 \r\nleft join d\r\non 1=1\r\nleft join f\r\non 1=1\r\n\r\n"
+    isEnabled: true
+  - sid: 019e4acf-4eeb-7f43-a507-2d83340eec0f
+    title: Untitled 5
+    shebang: gp
+    code: "drop table if exists naym_lp;\r\ncreate table naym_lp as\r\n\r\nselect scelet.*\r\n, coalesce (naym.naym_amt,0) as naym_amt\r\nfrom scelet \r\nleft join naym\r\n\r\non scelet.month_dt = naym.month_dt\r\nand scelet.profession_name = naym.profession_name\r\nand scelet.source_type_nm = naym.source_type_nm\r\nand scelet.seniority  = naym.seniority\r\n-- and scelet.grade  = naym.grade\r\n\r\nwhere scelet.month_dt::date >= current_date  - interval '12 month'\r\n;\r\n\r\nselect *\r\nfrom naym_lp\r\nwhere   profession_name ='Golang'  "
+    isEnabled: true
+  - sid: 019e4ad4-13fa-71dc-af49-d195bcf0a6b7
+    title: naym_lp
+    shebang: python
+    code: "import tinkoff as tf \r\n\r\nimport proteus_py.database.clickhouse as ppy\r\n\r\nppy.gp_to_click('naym_lp', 'prod_proteus.naym_lp')"
+    isEnabled: true
+    color: "#FDC454"
+  - sid: 019e68e9-0b38-7202-98cb-c246ff9dcf06
+    title: Закрепляемость
+    shebang: md
+    code: ""
+    isEnabled: true
+  - sid: 019e64fa-6999-7177-bdfb-012bab545b2d
+    title: Untitled 18
+    shebang: gp
+    code: "drop table if exists lp_naymm;\r\ncreate table lp_naymm as\r\n\r\nwith hired_employees as \r\n(\r\n    SELECT  \r\n    calendar_dt AS naim_dt\r\n     ,hire_dt::DATE     AS hire_dt\r\n      ,emp_specialization_dk::TEXT\r\n     -- Атрибуты сотрудника\r\n\r\n,mdm_employee_rk\r\n    \r\n    FROM usr_cross_data.hr_executive_proteus hr\r\n       \r\n    WHERE \r\n      hr.lvl2_mapped_management_unit_rk IS NOT NULL \r\n      AND hr.calendar_dt::DATE>=DATE_TRUNC('year', CURRENT_DATE - INTERVAL '1 years')::DATE\r\n      and (hr.transfer_candidate_flg  =1 or  hr.transfer_internal_flg =1 or (hr.hire_flg =1 and hr.active_type_nm='Активная'))\r\n      \r\n)\r\n\r\nselect\r\nhired_employees.naim_dt\r\n,hired_employees.hire_dt\r\n,specialization_profession.profession_name\r\n,mdm_employee_rk\r\n\r\nfrom hired_employees\r\nLEFT JOIN specialization_profession \r\nON hired_employees.emp_specialization_dk::TEXT = specialization_profession.employee_specialization_dk::TEXT\r\n\r\nwhere\r\n   specialization_profession.profession_name is not null\r\n\r\n;\r\nselect date_trunc('month',hire_dt)  , count (mdm_employee_rk) from lp_naymm where profession_name  = 'Golang'  group by 1"
+    isEnabled: true
+  - sid: 019e693b-5b70-7aff-beb4-b76c5bfcfe95
+    title: Untitled 22
+    shebang: gp
+    code: "drop table if exists max_business_dt;\r\ncreate table max_business_dt as\r\n\r\nwith employee_max_date as (\r\n    -- Для каждого сотрудника берём максимальную дату наблюдения (последний business_dt)\r\n    select\r\n        mdm_employee_rk\r\n        , company_hire_dt\r\n        , max(business_dt) as max_business_dt\r\n    from prod_v_emart.mdm_employee_structure_d\r\n    where 1=1\r\n    group by mdm_employee_rk,company_hire_dt\r\n)\r\n\r\nselect * from employee_max_date \r\n;\r\nselect * from max_business_dt\r\n\r\n where mdm_employee_rk = 1130381 limit 100;"
+    isEnabled: true
+  - sid: 019e698a-c0ab-7c6a-a6de-3ef61cbfba93
+    title: Untitled 23
+    shebang: gp
+    code: "\r\ndrop table if exists twelve_month_work;\r\ncreate table twelve_month_work as\r\n\r\nWITH employee_retention as (\r\nSELECT\r\nlp_naymm.naim_dt\r\n--,lp_naymm.hire_dt\r\n,lp_naymm.profession_name\r\n,lp_naymm.mdm_employee_rk\r\n\r\n,max_business_dt.max_business_dt\r\n,floor((max_business_dt.max_business_dt - lp_naymm.naim_dt) / 30) as full_months_worked\r\n\r\nfrom lp_naymm \r\nleft join  max_business_dt\r\non lp_naymm.mdm_employee_rk =  max_business_dt.mdm_employee_rk\r\nand  lp_naymm.hire_dt =  max_business_dt.company_hire_dt\r\n\r\n\r\n\r\n--where profession_name ='Golang'\r\n)\r\n\r\nselect date_trunc('month',naim_dt)::date as naim_dt\r\n,profession_name\r\n, count(mdm_employee_rk) as hire_emp\r\n, count(mdm_employee_rk) filter (where full_months_worked >=1 and full_months_worked<13 ) as one_quarter_work\r\n, count(mdm_employee_rk) filter (where full_months_worked >=4 and full_months_worked<13  ) as two_quarter_work\r\n, count(mdm_employee_rk) filter (where full_months_worked >=6 and full_months_worked<13 ) as three_quarter_work\r\n, count(mdm_employee_rk) filter (where full_months_worked >=9 and full_months_worked<13  ) as four_quarter_work\r\n\r\nfrom employee_retention\r\ngroup by 1,2\r\n\r\n-- ;\r\n\r\n-- select * from twelve_month_work  where profession_name ='Golang'\r\n\r\n-- ;\r\n\r\n-- SELECT\r\n-- lp_naymm.naim_dt\r\n-- --,lp_naymm.hire_dt\r\n-- ,lp_naymm.profession_name\r\n-- ,lp_naymm.mdm_employee_rk\r\n\r\n-- ,max_business_dt.max_business_dt\r\n-- ,floor((max_business_dt.max_business_dt - lp_naymm.naim_dt) / 30) as full_months_worked\r\n\r\n-- from lp_naymm \r\n-- left join  max_business_dt\r\n-- on lp_naymm.mdm_employee_rk =  max_business_dt.mdm_employee_rk\r\n-- and  lp_naymm.hire_dt =  max_business_dt.company_hire_dt\r\n\r\n\r\n\r\n-- where profession_name ='Golang'\r\n"
+    isEnabled: true
+  - sid: 019ea7a5-92df-773c-b6d2-9f222f6044a2
+    title: Untitled 36
+    shebang: gp
+    code: "drop table if exists ret;\r\ncreate table ret as\r\n\r\nWITH employee_retention AS (\r\n    SELECT\r\n        lp_naymm.naim_dt,\r\n        lp_naymm.profession_name,\r\n        lp_naymm.mdm_employee_rk,\r\n        max_business_dt.max_business_dt,\r\n        -- Приблизительное количество месяцев\r\n        FLOOR((max_business_dt.max_business_dt - lp_naymm.naim_dt) / 30) AS full_months_worked\r\n    FROM lp_naymm\r\n    LEFT JOIN max_business_dt\r\n        ON lp_naymm.mdm_employee_rk = max_business_dt.mdm_employee_rk\r\n        AND lp_naymm.hire_dt = max_business_dt.company_hire_dt\r\n)\r\n, monthly AS (\r\n    SELECT \r\n        DATE_TRUNC('month', naim_dt)::DATE AS naim_dt,\r\n        (EXTRACT(YEAR FROM AGE(CURRENT_DATE, DATE_TRUNC('month', naim_dt))) * 12 +\r\n EXTRACT(MONTH FROM AGE(CURRENT_DATE, DATE_TRUNC('month', naim_dt))))::INT AS rn_desc,\r\n        profession_name,\r\n        COUNT(mdm_employee_rk) AS hire_emp,\r\n        -- Удержание по месяцам\r\n        COUNT(mdm_employee_rk) FILTER (WHERE full_months_worked >= 1) AS m1,\r\n        COUNT(mdm_employee_rk) FILTER (WHERE full_months_worked >= 2) AS m2,\r\n        COUNT(mdm_employee_rk) FILTER (WHERE full_months_worked >= 3) AS m3,\r\n        COUNT(mdm_employee_rk) FILTER (WHERE full_months_worked >= 4) AS m4,\r\n        COUNT(mdm_employee_rk) FILTER (WHERE full_months_worked >= 5) AS m5,\r\n        COUNT(mdm_employee_rk) FILTER (WHERE full_months_worked >= 6) AS m6,\r\n        COUNT(mdm_employee_rk) FILTER (WHERE full_months_worked >= 7) AS m7,\r\n        COUNT(mdm_employee_rk) FILTER (WHERE full_months_worked >= 8) AS m8,\r\n        COUNT(mdm_employee_rk) FILTER (WHERE full_months_worked >= 9) AS m9,\r\n        COUNT(mdm_employee_rk) FILTER (WHERE full_months_worked >= 10) AS m10,\r\n        COUNT(mdm_employee_rk) FILTER (WHERE full_months_worked >= 11) AS m11,\r\n        COUNT(mdm_employee_rk) FILTER (WHERE full_months_worked >= 12) AS m12\r\n    FROM employee_retention\r\n\r\n     --where profession_name= 'Rust'\r\n    GROUP BY 1,2,3\r\n\r\n)\r\n\r\n\r\n    SELECT *\r\n\r\n    FROM monthly where rn_desc in (0,1,2,3,4,5,6,7,8,9,10,11)\r\n\r\n\r\n"
+    isEnabled: true
+  - sid: 019ea78b-4b48-7033-8620-9c8f0ce03201
+    title: Untitled 35
+    shebang: gp
+    code: "\r\ndrop table if exists retention_naim_lp ;\r\ncreate table retention_naim_lp as\r\n\r\nselect profession_name, naim_dt,rn_desc,hire_emp\r\n, case \r\nwhen rn_desc = 11 then m3\r\nwhen rn_desc = 10 then m3\r\nwhen rn_desc = 9 then m3\r\nwhen rn_desc = 8 then m3\r\nwhen rn_desc = 7 then m3\r\nwhen rn_desc = 6 then m3\r\nwhen rn_desc = 5 then m3\r\nwhen rn_desc = 4 then m3\r\nwhen rn_desc = 3 then m3\r\nwhen rn_desc = 2 then m2\r\nwhen rn_desc = 1 then m1\r\nwhen rn_desc = 0 then null end\r\nas q1_3m\r\n\r\n, case \r\nwhen rn_desc = 11 then 0\r\nwhen rn_desc = 10 then 0\r\nwhen rn_desc = 9 then 0\r\nwhen rn_desc = 8 then 0\r\nwhen rn_desc = 7 then 0\r\nwhen rn_desc = 6 then 0\r\nwhen rn_desc = 5 then 0\r\nwhen rn_desc = 4 then 0\r\nwhen rn_desc = 3 then 1\r\nwhen rn_desc = 2 then 1\r\nwhen rn_desc = 1 then 1\r\nwhen rn_desc = 0 then null end\r\nas q1_flg\r\n\r\n, case \r\nwhen rn_desc = 11 then m6\r\nwhen rn_desc = 10 then m6\r\nwhen rn_desc = 9 then m6\r\nwhen rn_desc = 8 then m6\r\nwhen rn_desc = 7 then m6\r\nwhen rn_desc = 6 then m6\r\nwhen rn_desc = 5 then m5\r\nwhen rn_desc = 4 then m4\r\nwhen rn_desc = 3 then null\r\nwhen rn_desc = 2 then null\r\nwhen rn_desc = 1 then null\r\nwhen rn_desc = 0 then null end\r\nas q2_6m\r\n\r\n, case \r\nwhen rn_desc = 11 then 0\r\nwhen rn_desc = 10 then 0\r\nwhen rn_desc = 9 then 0\r\nwhen rn_desc = 8 then 0\r\nwhen rn_desc = 7 then 0\r\nwhen rn_desc = 6 then 1\r\nwhen rn_desc = 5 then 1\r\nwhen rn_desc = 4 then 1\r\nwhen rn_desc = 3 then null\r\nwhen rn_desc = 2 then null\r\nwhen rn_desc = 1 then null\r\nwhen rn_desc = 0 then null end\r\nas q2_flg\r\n\r\n, case \r\nwhen rn_desc = 11 then m9\r\nwhen rn_desc = 10 then m9\r\nwhen rn_desc = 9 then m9\r\nwhen rn_desc = 8 then m8\r\nwhen rn_desc = 7 then m7\r\nwhen rn_desc = 6 then null\r\nwhen rn_desc = 5 then null\r\nwhen rn_desc = 4 then null\r\nwhen rn_desc = 3 then null\r\nwhen rn_desc = 2 then null\r\nwhen rn_desc = 1 then null\r\nwhen rn_desc = 0 then null end\r\nas q3_9m\r\n\r\n, case \r\nwhen rn_desc = 11 then 0\r\nwhen rn_desc = 10 then 0\r\nwhen rn_desc = 9 then 1\r\nwhen rn_desc = 8 then 1\r\nwhen rn_desc = 7 then 1\r\nwhen rn_desc = 6 then null\r\nwhen rn_desc = 5 then null\r\nwhen rn_desc = 4 then null\r\nwhen rn_desc = 3 then null\r\nwhen rn_desc = 2 then null\r\nwhen rn_desc = 1 then null\r\nwhen rn_desc = 0 then null end\r\nas q3_flg\r\n\r\nfrom ret\r\n\r\n;\r\n\r\nselect * from retention_naim_lp  where profession_name= 'Golang'"
+    isEnabled: true
+  - sid: 019e69d6-e0ec-7022-b72f-456dbbcc0573
+    title: retention_naim_lp
+    shebang: python
+    code: "import tinkoff as tf \r\n\r\nimport proteus_py.database.clickhouse as ppy\r\n\r\nppy.gp_to_click('retention_naim_lp', 'prod_proteus.retention_naim_lp')"
+    isEnabled: true
+    color: "#FDC454"
+  - sid: 019e698a-dc17-7d99-8b24-434182ddf532
+    title: year_retention_naim_lp
+    shebang: gp
+    code: "drop table if exists year_retention_naim_lp ;\r\ncreate table year_retention_naim_lp as\r\n\r\nselect\r\nprofession_name\r\n\r\n, round( (sum(q1_3m)   filter (where q1_flg = 0) / \r\n((sum(hire_emp)   filter (where q1_flg = 0))*1.0)*100),1) as curr_year_3m_retention\r\n\r\n, round( (sum(q2_6m)   filter (where q2_flg = 0) / \r\n((sum(hire_emp)   filter (where q2_flg = 0))*1.0)*100),1) as curr_year_6m_retention\r\n\r\nfrom retention_naim_lp\r\n\r\ngroup by 1"
+    isEnabled: true
+  - sid: 019e4ef6-3237-775e-8b98-3673da4d304b
+    title: КПИ
+    shebang: md
+    code: ""
+    isEnabled: true
+  - sid: 019e4ef3-e758-7691-b0e2-bf44d2abf5f4
+    title: Untitled 8
+    shebang: gp
+    code: "\r\n\r\ndrop table if exists naym_em ;\r\ncreate table naym_em as\r\n\r\nSELECT  \r\n      DATE_TRUNC('month', calendar_dt::DATE)::DATE     AS month_dt,\r\n     -- Атрибуты сотрудника\r\n        COALESCE(NULLIF(employee_specialization_desc::TEXT, '-'), 'n/a')   AS employee_specialization_desc,\r\n        COALESCE(NULLIF(emp_specialization_dk::TEXT, '-'), 'n/a')          AS emp_specialization_dk,\r\n        COALESCE(NULLIF(source_type_nm::TEXT, '-'), 'n/a')                 AS source_type_nm, -- канал\r\n        COALESCE(NULLIF(grade::TEXT, '-'), 'n/a')                          AS grade,\r\n        COALESCE(NULLIF(age::TEXT, '-'), 'n/a')                            AS age,\r\n        COALESCE(NULLIF(seniority::TEXT, '-'), 'n/a')                      AS seniority,\r\n\r\n      \r\n       mdm_employee_rk\r\n    \r\n    FROM usr_cross_data.hr_executive_proteus\r\n    \r\n    WHERE \r\n      lvl2_mapped_management_unit_rk IS NOT NULL \r\n      AND calendar_dt::DATE>=DATE_TRUNC('year', CURRENT_DATE - INTERVAL '1 years')::DATE\r\n      and (transfer_candidate_flg  =1 or  transfer_internal_flg =1 or (hire_flg =1 and active_type_nm='Активная'))\r\n\r\n;\r\nselect * from naym_em limit 100;"
+    isEnabled: true
+  - sid: 019e4efa-b0ae-7507-8252-f76b53e6b79c
+    title: Untitled 9
+    shebang: gp
+    code: "drop table if exists naymm;\r\ncreate table naymm as\r\n\r\nselect naym_em.month_dt\r\n,naym_em.source_type_nm\r\n--,naym_empl.grade\r\n,case \r\nwhen naym_em.seniority in ('Intern','Junior+', 'Junior' )  then 'Junior'\r\nwhen naym_em.seniority in ('Middle+','Middle'  ) then 'Middle'\r\nwhen naym_em.seniority in ( 'Senior+','Lead','Senior','Chief')  then 'Senior/Lead'\r\nelse naym_em.seniority end as seniority\r\n,specialization_profession.profession_name\r\n,age::numeric as age\r\n, count (mdm_employee_rk) as naym_amt\r\n\r\nfrom naym_em\r\nLEFT JOIN specialization_profession \r\nON naym_em.emp_specialization_dk::TEXT = specialization_profession.employee_specialization_dk::TEXT\r\n\r\nwhere\r\n   specialization_profession.profession_name is not null\r\n\r\n group by 1,2,3,4,5\r\n ;\r\n\r\n select * from naymm limit 100;"
+    isEnabled: true
+  - sid: 019e4efe-c3c9-7d74-93df-571aab101e34
+    title: scelet
+    shebang: gp
+    code: "drop table if exists scelet;\r\ncreate table scelet as\r\n\r\nselect *\r\nfrom naymm\r\nwhere 1=1  \r\nand \r\n(\r\n (month_dt >= MAKE_DATE(EXTRACT(YEAR FROM CURRENT_DATE)::INT - 1, 1, 1)\r\n  AND month_dt < MAKE_DATE(EXTRACT(YEAR FROM CURRENT_DATE)::INT, 1, 1)\r\n  AND month_dt + INTERVAL '1 year' <= CURRENT_DATE) \r\n or \r\n ( month_dt>=   date_trunc('year',CURRENT_DATE) )\r\n)\r\n--and profession_name ='Golang';\r\n\r\n;\r\n\r\nselect * from scelet where profession_name ='Golang' -- limit 10;"
+    isEnabled: true
+  - sid: 019e4f07-4092-73be-8169-506c618bc854
+    title: Untitled 11
+    shebang: gp
+    code: "\r\ndrop table if exists Junior;\r\ncreate table Junior as\r\n\r\nselect profession_name\r\n,coalesce( sum(naym_amt) filter (where date_trunc('year',current_date ) = date_trunc('year',month_dt )\r\n),0) as  naym_cur_YEAR\r\n\r\n,coalesce( sum(naym_amt) filter (where (date_trunc('year',current_date)  - interval '1 year')::date = date_trunc('year',month_dt )\r\n),0) as  naym_prev_YEAR\r\n,\r\n(\r\n(\r\ncoalesce( sum(naym_amt) filter (where (date_trunc('year',current_date ) = date_trunc('year',month_dt )) and seniority = 'Junior'\r\n),0)) \r\n) as naym_Junior_cur_YEAR\r\n,\r\n(\r\ncoalesce( sum(naym_amt) filter (where (date_trunc('year',current_date)  - interval '1 year')::date = date_trunc('year',month_dt ) and seniority = 'Junior'\r\n),0)) \r\n as naym_Junior_prev_YEAR\r\n\r\nfrom scelet\r\ngroup by 1\r\n;\r\nselect * from Junior where   profession_name ='Golang' ;"
+    isEnabled: true
+  - sid: 019eabf8-3018-7db9-9bc3-6b8d47cf654d
+    title: Untitled 37
+    shebang: gp
+    code: "drop table if exists scelet22;\r\ncreate table scelet22 as\r\n\r\nselect *\r\nfrom naymm\r\nwhere month_dt::date >= current_date  - interval '12 month'\r\n;\r\nselect * from scelet22 where   profession_name ='Golang'  ;"
+    isEnabled: true
+  - sid: 019e4f0a-a0bc-7262-b9b5-8c5e7377a895
+    title: source_type
+    shebang: gp
+    code: "drop table if exists source_type;\r\ncreate table source_type as\r\n\r\nWITH yearly_data AS (\r\n    SELECT \r\n        profession_name,\r\n        source_type_nm,\r\n        SUM(naym_amt) AS total_naym_amt\r\n    FROM scelet22\r\n\r\n    GROUP BY profession_name, source_type_nm\r\n),\r\n\r\nranked_current_year AS (\r\n    SELECT \r\n        profession_name,\r\n        source_type_nm ,\r\n        total_naym_amt,\r\n        sum(total_naym_amt) OVER (PARTITION BY profession_name ) as total_naym_all,\r\n        ROW_NUMBER() OVER (PARTITION BY profession_name ORDER BY total_naym_amt DESC) AS rn\r\n    FROM yearly_data\r\n\r\n)\r\nSELECT \r\n*\r\nFROM \r\n    ranked_current_year\r\nwhere rn=1\r\n\r\n;\r\nselect * from source_type  where   profession_name ='Golang' "
+    isEnabled: true
+  - sid: 019e4f29-954e-744f-b44a-b9ffc3aaf3c2
+    title: age
+    shebang: gp
+    code: "drop table if exists age;\r\ncreate table age as\r\n\r\n\r\nSELECT\r\n    profession_name,\r\n    -- Средний возраст за текущий год\r\n    SUM(\r\n        CASE \r\n            WHEN EXTRACT(YEAR FROM month_dt) = EXTRACT(YEAR FROM CURRENT_DATE) \r\n            THEN age * naym_amt \r\n            ELSE 0 \r\n        END\r\n    ) * 1.0 / \r\n    NULLIF(\r\n        SUM(\r\n            CASE \r\n                WHEN EXTRACT(YEAR FROM month_dt) = EXTRACT(YEAR FROM CURRENT_DATE) \r\n                THEN naym_amt \r\n                ELSE 0 \r\n            END\r\n        ), 0\r\n    ) AS avg_age_current_year,\r\n\r\n    -- Средний возраст за прошлый год\r\n    SUM(\r\n        CASE \r\n            WHEN EXTRACT(YEAR FROM month_dt) = EXTRACT(YEAR FROM CURRENT_DATE) - 1 \r\n            THEN age * naym_amt \r\n            ELSE 0 \r\n        END\r\n    ) * 1.0 / \r\n    NULLIF(\r\n        SUM(\r\n            CASE \r\n                WHEN EXTRACT(YEAR FROM month_dt) = EXTRACT(YEAR FROM CURRENT_DATE) - 1 \r\n                THEN naym_amt \r\n                ELSE 0 \r\n            END\r\n        ), 0\r\n    ) AS avg_age_last_year\r\n\r\nFROM scelet\r\nWHERE EXTRACT(YEAR FROM month_dt) IN (EXTRACT(YEAR FROM CURRENT_DATE), EXTRACT(YEAR FROM CURRENT_DATE) - 1)\r\nGROUP BY profession_name\r\nORDER BY profession_name;\r\n\r\nselect * from age limit 10;"
+    isEnabled: true
+  - sid: 019e4f2d-451d-7daa-b8e2-58adea63491d
+    title: Untitled 12
+    shebang: gp
+    code: "\r\ndrop table if exists lp_naym_kpi;\r\ncreate table lp_naym_kpi as\r\n\r\nselect \r\nJunior.*\r\n,age.avg_age_current_year\r\n,age.avg_age_last_year\r\n,source_type.total_naym_amt\r\n,source_type.total_naym_all\r\n,source_type.source_type_nm \r\n\r\n,year_retention_naim_lp.curr_year_3m_retention\r\n,year_retention_naim_lp.curr_year_6m_retention\r\n\r\nfrom Junior\r\nleft join age\r\non Junior.profession_name  = age.profession_name\r\n\r\nleft join source_type\r\non Junior.profession_name  = source_type.profession_name\r\n\r\nleft join year_retention_naim_lp\r\non Junior.profession_name  = year_retention_naim_lp.profession_name\r\n\r\n;\r\n\r\nselect * from lp_naym_kpi"
+    isEnabled: true
+  - sid: 019e4f34-a0f9-75e4-ab28-9868972c0727
+    title: lp_naym_kpi
+    shebang: python
+    code: "import tinkoff as tf \r\n\r\nimport proteus_py.database.clickhouse as ppy\r\n\r\nppy.gp_to_click('lp_naym_kpi', 'prod_proteus.lp_naym_kpi')"
+    isEnabled: true
+    color: "#FDC454"
+  - sid: 019e96c1-76a4-79b2-a15a-eace3d744854
+    title: Untitled 28
+    shebang: gp
+    code: "\r\nselect * from \r\ntwelve_month_work\r\n\r\nwhere profession_name ='Golang'"
+    isEnabled: false
+  - sid: 019e9733-94b8-71ef-a7a5-89a62be4d150
+    title: Untitled 29
+    shebang: python_condition
+    code: "# Произведена автозамена tf на tactuality\nimport tactuality\ntactuality.tables_wait([\r\n    'prod_v_emart.mdm_employee_structure_d'\r\n    , 'usr_cross_data.functional_role_d_br'\r\n    , 'prod_v_hrmart.legal_position_dismissal_reason'\r\n    , 'usr_cross_data.regrettable_n_non_regrettable_base'\r\n    , 'prod_v_sse_crossdata.management_position_attr_chng'\r\n    , 'prod_v_sse_crossdata.legal_position_attr_chng'\r\n    , 'prod_v_sse_crossdata.hr_common_attr_chng'\r\n    , 'prod_v_sse_crossdata.mdm_employee_t_education'\r\n    , 'usr_cross_pub.warden_access_array'\r\n    ], gp_service='cross'\r\n)"
+    isEnabled: false
+  - sid: 019ea618-b10f-7552-aeb4-c629360c5e87
+    title: Untitled 31
+    shebang: gp
+    code: "drop table if exists naym_grade;\r\ncreate table naym_grade as\r\n\r\nwith dd as (\r\nselect naym_empl.month_dt\r\n,naym_empl.source_type_nm\r\n,naym_empl.grade\r\n,case \r\nwhen naym_empl.seniority in ('Intern','Junior+', 'Junior' )  then 'Junior'\r\nwhen naym_empl.seniority in ('Middle+','Middle'  ) then 'Middle'\r\nwhen naym_empl.seniority in ( 'Senior+','Lead','Senior','Chief')  then 'Senior/Lead'\r\nelse naym_empl.seniority end as seniority\r\n,specialization_profession.profession_name\r\n,naym_empl.mdm_employee_rk\r\n-- , count (mdm_employee_rk) as naym_amt\r\n\r\nfrom naym_empl\r\nLEFT JOIN specialization_profession \r\nON naym_empl.emp_specialization_dk::TEXT = specialization_profession.employee_specialization_dk::TEXT\r\n\r\nwhere\r\n   specialization_profession.profession_name is not null\r\n\r\n--  group by 1,2,3,4,5\r\n)\r\n\r\nselect source_type_nm, grade,seniority, profession_name, count (mdm_employee_rk) as naym_amt\r\nfrom dd\r\nwhere month_dt> '2025-06-01'\r\ngroup by 1,2,3,4\r\n ;\r\n\r\n select * from naym_grade  where   profession_name ='Golang'  "
+    isEnabled: true
+  - sid: 019ea618-e024-7ca7-88af-4d1504edb211
+    title: Untitled 34
+    shebang: gp
+    code: "drop table if exists scelet_gradev;\r\ncreate table scelet_gradev as\r\n\r\n\r\nwith  s as (\r\nselect distinct profession_name, seniority,grade\r\nfrom naym_grade\r\n)\r\n,d as (\r\nselect distinct source_type_nm\r\nfrom naym_grade\r\n)\r\n\r\n\r\n-- ,k as  ( \r\n-- select distinct grade\r\n-- from naym_grade\r\n-- )\r\n\r\n\r\n\r\nselect  s.profession_name ,  d.source_type_nm , s.seniority , s.grade\r\nfrom  s\r\nleft join d\r\non 1=1\r\n-- left join f\r\n-- on 1=1\r\n-- left join k\r\n-- on 1=1\r\n\r\n\r\n\r\n"
+    isEnabled: true
+  - sid: 019ea618-f3c3-787c-b10a-c416e3da5529
+    title: naym_lp_source
+    shebang: gp
+    code: "drop table if exists naym_lp_source;\r\ncreate table naym_lp_source as\r\n\r\nwith dd as (\r\nselect scelet_gradev.*\r\n, coalesce (naym_grade.naym_amt,0) as naym_amt\r\nfrom scelet_gradev \r\nleft join naym_grade\r\n\r\non \r\n scelet_gradev.profession_name = naym_grade.profession_name\r\nand scelet_gradev.source_type_nm = naym_grade.source_type_nm\r\nand scelet_gradev.seniority  = naym_grade.seniority\r\nand scelet_gradev.grade  = naym_grade.grade\r\n\r\n)\r\nselect  dd.*\r\n,SUM(naym_amt) over (partition by source_type_nm, profession_name) as naym_type_nm_amt\r\nfrom dd\r\n;\r\n\r\nselect *\r\nfrom naym_lp_source\r\nwhere   profession_name ='Golang' "
+    isEnabled: true
+  - sid: 019e4f6b-fb4f-75ee-a4af-fe2aa3b16c0d
+    title: naym_lp_source
+    shebang: python
+    code: "import tinkoff as tf \r\nimport proteus_py.database.clickhouse as ppy\r\n\r\nppy.gp_to_click('naym_lp_source', 'prod_proteus.naym_lp_source')"
+    isEnabled: true
+    color: "#FDC454"
+  - sid: 01a013c0-21b0-7f54-8d9e-7381e67aee81
+    title: table_owners
+    shebang: python
+    code: "from proteus_py.database.clickhouse import get_table_owners, set_table_owners, delete_table_owners\r\n\r\nset_table_owners(database='prod_proteus',  table='naym_lp', usernames=['d.stonis','a.a.varnavskiy','r.kazantsev','a.khisamova'])\r\nset_table_owners(database='prod_proteus',  table='retention_naim_lp', usernames=['d.stonis','a.a.varnavskiy','r.kazantsev','a.khisamova'])\r\nset_table_owners(database='prod_proteus',  table='lp_naym_kpi', usernames=['d.stonis','a.a.varnavskiy','r.kazantsev','a.khisamova'])\r\nset_table_owners(database='prod_proteus',  table='naym_lp_source', usernames=['d.stonis','a.a.varnavskiy','r.kazantsev','a.khisamova'])"
+    isEnabled: true
+    color: "#FDC454"
+  - sid: 019ea618-d1b8-77e5-b9fe-f990e4504d37
+    title: Untitled 33
+    shebang: gp
+    code: ""
+    isEnabled: false
+  - sid: 019ea618-bee7-7206-8dd8-c4da979edabd
+    title: Untitled 32
+    shebang: gp
+    code: ""
+    isEnabled: false
