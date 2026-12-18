@@ -1,6 +1,7 @@
 {#- Team Pulse · Лидеры профессий — датасет. Собран tests/mk_lp_dataset.py из датасета TeamPulse Hub (единая поставка):
     таблицы prod_proteus.teampulse_lp_* (ноутбук «1. Helicopter — ноут ЛП Team Pulse.yaml»); сегмент — общий
-    «Лидеры профессий» для всех логинов. Остальное — как в Hub; правки логики — в Hub и пересборка. -#}
+    «Лидеры профессий» для всех логинов; IN по подзапросам к таблицам — через has() (ошибка globalIn на бою, 18.12).
+    Остальное — как в Hub; правки логики — в Hub и пересборка. -#}
 {#- ============================================================================
     teampulse_lp — датасет чарта TeamPulse Hub на таблицах ноутбука сборки
     («1. Helicopter — ноут TeamPulse Hub.yaml»). Замена файла 2, когда ноутбук запущен и
@@ -360,14 +361,14 @@ WITH
           (лист закрыт, если в его пути нет юнита из AUQ). Открытый узел — не из UX; корень зоны — открытый узел, чей
           родитель закрыт. Открыто всё — корень отчёта не в UX, это полный доступ. Множества — через IN (хеш), без лямбд
           с захватом больших массивов (урок Code 241) #}
-      {%- set AUQ = "(SELECT ifNull(toString(unit_rk), '') FROM prod_proteus.teampulse_lp_access WHERE lowerUTF8(trimBoth(ifNull(toString(login), ''))) = " ~ me() ~ " AND " ~ me() ~ " != '' UNION ALL SELECT ifNull(unit_rk, '') FROM prod_proteus.teampulse_lp_unit WHERE lowerUTF8(trimBoth(ifNull(toString(head_login), ''))) = " ~ me() ~ " AND " ~ me() ~ " != '')" %}
-      {%- set UX = "(SELECT arrayJoin(splitByChar('|', ifNull(path_rk, ''))) FROM prod_proteus.teampulse_lp_unit WHERE ifNull(kids_cnt, 0) = 0 AND ifNull(unit_rk, '') IN (SELECT lf FROM (SELECT ifNull(unit_rk, '') AS lf, splitByChar('|', ifNull(path_rk, '')) AS lph FROM prod_proteus.teampulse_lp_unit WHERE ifNull(kids_cnt, 0) = 0) ARRAY JOIN lph AS la GROUP BY lf HAVING max(la IN " ~ AUQ ~ ") = 0))" %}
+      {%- set AUQ = "(SELECT groupArray(au) FROM (SELECT ifNull(toString(unit_rk), '') AS au FROM prod_proteus.teampulse_lp_access WHERE lowerUTF8(trimBoth(ifNull(toString(login), ''))) = " ~ me() ~ " AND " ~ me() ~ " != '' UNION ALL SELECT ifNull(unit_rk, '') AS au FROM prod_proteus.teampulse_lp_unit WHERE lowerUTF8(trimBoth(ifNull(toString(head_login), ''))) = " ~ me() ~ " AND " ~ me() ~ " != ''))" %}
+      {%- set UX = "(SELECT groupArray(ux) FROM (SELECT arrayJoin(splitByChar('|', ifNull(path_rk, ''))) AS ux FROM prod_proteus.teampulse_lp_unit WHERE ifNull(kids_cnt, 0) = 0 AND has((SELECT groupArray(lf) FROM (SELECT lf FROM (SELECT ifNull(unit_rk, '') AS lf, splitByChar('|', ifNull(path_rk, '')) AS lph FROM prod_proteus.teampulse_lp_unit WHERE ifNull(kids_cnt, 0) = 0) ARRAY JOIN lph AS la GROUP BY lf HAVING max(has(" ~ AUQ ~ ", la)) = 0)), ifNull(unit_rk, ''))))" %}
       CROSS JOIN (SELECT {#- корни зоны — сверху вниз по уровню: первым (юнит по умолчанию) идёт самый верхний, а не случайный #}
                          arrayMap(x -> x.2, arraySort(groupArray((t.lv, t.id)))) AS zq, arrayDistinct(arrayFlatten(groupArray(t.ph))) AS anq
                   FROM (SELECT ifNull(unit_rk, '') AS id, ifNull(parent_rk, '') AS pr, splitByChar('|', ifNull(path_rk, '')) AS ph,
                                toInt32(ifNull(unit_lvl, 0)) AS lv
                         FROM prod_proteus.teampulse_lp_unit) AS t
-                  WHERE t.id != '' AND t.id NOT IN {{ UX }} AND (t.pr = '' OR t.pr IN {{ UX }})) AS fa
+                  WHERE t.id != '' AND NOT has({{ UX }}, t.id) AND (t.pr = '' OR has({{ UX }}, t.pr))) AS fa
     )
   ),
   {#- поставка 113-и (скорость: 8б на бою — почти всё время в разборе и плане запроса): контекст — скаляр ctx и его поля
@@ -463,9 +464,9 @@ WITH
         SELECT hc9 AS hb, arrayJoin([('turnover_y', v_ty), ('turnover_m', v_tm), ('underwork', v_uw), ('overwork', v_ow),
                                      ('office_att', v_oa), ('tgrowth_conv', v_tc), ('booking_viol', v_bv),
                                      ('time_to_fill', if(t_n >= 3, v_tf, nan))]) AS kv
-        FROM pnv LEFT JOIN pvt ON tu = pu WHERE hc9 >= 30 AND pu NOT IN (SELECT xu FROM plin)
+        FROM pnv LEFT JOIN pvt ON tu = pu WHERE hc9 >= 30 AND NOT has((SELECT groupArray(xu) FROM plin), pu)
         UNION ALL
-        SELECT ah AS hb, ('ai_penetration', v_ai) AS kv FROM pai WHERE [ah >= 30][1] AND pu NOT IN (SELECT xu FROM plin)
+        SELECT ah AS hb, ('ai_penetration', v_ai) AS kv FROM pai WHERE [ah >= 30][1] AND NOT has((SELECT groupArray(xu) FROM plin), pu)
       )
       WHERE isFinite(kv.2)
       GROUP BY k, b
@@ -675,7 +676,7 @@ WITH
             города: только у выбранного юнита. П. 17: календарь по дням (dw do) — ещё и у подразделений первого уровня
             (строки таблицы): клик по строке пересчитывает календарь и дни недели #}
         AND (ifNull(mx_key, '') NOT IN ('es', 'en', 'ocm', 'ocdm', 'dw', 'do') OR node_rk = cxs
-             OR (ifNull(mx_key, '') IN ('dw', 'do') AND node_rk IN (SELECT id FROM st2 WHERE pid = cxs)))
+             OR (ifNull(mx_key, '') IN ('dw', 'do') AND has((SELECT groupArray(id) FROM st2 WHERE pid = cxs), node_rk)))
         {#- поставка 109 (скорость): помесячные уходы по специализации xsm заменены замкнутым водопадом fsm (поставка 105) —
             в ответ не идут #}
         AND ifNull(mx_key, '') != 'xsm'
