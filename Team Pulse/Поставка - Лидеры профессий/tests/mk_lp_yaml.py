@@ -91,9 +91,20 @@ begin
     if not exists (select 1 from information_schema.columns where table_schema = 'usr_cross_data'
                    and table_name = 'hr_executive_proteus' and column_name = 'ad_login') then
         cols := cols || ', null::text as ad_login'; end if;
+    -- 21.12 (задание «подразделения профессии»): подразделение человека в оргструктуре — уровень 4, как в ноутбуке
+    -- «Отток ЛП» (lp_tekuchest_unit: lvl4_mapped_management_unit). Дерево отчёта — профессии, поэтому оргструктура
+    -- сохраняется отдельной колонкой «ключ|название|родитель уровня 3»; нет подразделения уровня 4 — пусто («Не указано»)
+    cols := cols || ', d.lp_org_unit';
     execute 'drop table if exists lp_hr_day';
     execute 'create table lp_hr_day as select ' || cols || ' from ('
-         || ' select h.*, l.login as lead_login, coalesce(p.prof_key, -2) as prof_key, coalesce(p.prof_nm, ''NO_PROF'') as prof_nm,'
+         || ' select h.*, l.login as lead_login,'
+         || '   case when nullif(trim(h.lvl4_mapped_management_unit_rk::text), '''') is not null'
+         || '         and trim(h.lvl4_mapped_management_unit_rk::text) <> ''-'''
+         || '        then trim(h.lvl4_mapped_management_unit_rk::text) || ''|'''
+         || '          || translate(coalesce(nullif(trim(h.lvl4_mapped_management_unit_nm::text), ''''), ''-''), chr(9) || chr(10) || ''|'', ''  /'') || ''|'''
+         || '          || translate(coalesce(nullif(trim(h.lvl3_mapped_management_unit_nm::text), ''''), ''''), chr(9) || chr(10) || ''|'', ''  /'')'
+         || '   end as lp_org_unit,'
+         || '   coalesce(p.prof_key, -2) as prof_key, coalesce(p.prof_nm, ''NO_PROF'') as prof_nm,'
          || '   lag(coalesce(p.prof_key, -2))  over (partition by h.mdm_employee_rk order by h.calendar_dt) as prev_key,'
          || '   lead(coalesce(p.prof_key, -2)) over (partition by h.mdm_employee_rk order by h.calendar_dt) as next_key'
          || ' from usr_cross_data.hr_executive_proteus h'
@@ -128,6 +139,62 @@ MD = """### Team Pulse · Лидеры профессий — ноутбук
 и пересобирать.
 """
 
+# 21.12, задание «грейды в движении и подразделения профессии» — добавки ЛП к ноутбуку Hub (логика чисел Hub не меняется):
+# 1) поле org_unit (подразделение уровня 4 из lp_hr_day) в build_all_metrics — на конец месяца, как остальные разрезы;
+OU_FIELD = "    {'name': 'lp_org_unit', 'alias': 'org_unit'},   # ЛП, 21.12: подразделение уровня 4 (ключ|название|родитель)\n"
+# 2) разрез ou в teampulse_lp_mix — численность последнего месяца по подразделению (как sp1: те же строки и фильтры, что
+#    численность и разбивки структуры), значение «ключ|название|родитель», пусто — «Не указано»;
+OU_SQL = """
+-- ЛП, 21.12 (задание «подразделения выбранной профессии»): численность последнего месяца данных по подразделению
+-- оргструктуры уровня 4 (как в «Отток ЛП» lp_tekuchest_unit). Те же строки, месяц и срезы, что разбивки структуры (g, sp1):
+-- сумма по подразделениям = численность профессии. Значение — «ключ|название|родитель уровня 3»; нет подразделения
+-- уровня 4 — пусто («Не указано» в отчёте). Датасет отдаёт выбранному юниту и строкам его таблицы
+insert into teampulse_lp_mixr
+select e.node_rk, e.paint_c, e.it_c, e.staff_c, e.act_c, 'ou' as mx_key, coalesce(nullif(e.org_unit::text, '-'), '') as mx_val,
+       coalesce(e.hc_total_cnt, 0) as mx_n
+from (
+    select x.*, unnest(string_to_array(x.cp, '|')) as node_rk
+    from (
+        select s.hc_total_cnt, s.org_unit,
+               (select pre from teampulse_lp_cal) || coalesce(u.cp,
+                   array_to_string((ARRAY[s.lvl1_rk::text, s.lvl2_rk::text, s.lvl3_rk::text, s.lvl4_rk::text,
+                                      s.lvl5_rk::text, s.lvl6_rk::text, s.lvl7_rk::text, s.lvl8_rk::text,
+                                      s.lvl9_rk::text, s.lvl10_rk::text, s.lvl11_rk::text])[1:s.leaf_lvl], '|')) as cp,
+               coalesce(nullif(s.paint_cd::text, ''), '-') AS paint_c, coalesce(nullif(s.emp_specialization_it_code::text, ''), '-') AS it_c,
+               case when s.employment_relation_type = 'Штатный сотрудник' then 'Штат' else 'Не штат' end as staff_c,
+               coalesce(nullif(trim(s.act_type_nm::text), ''), '-') as act_c
+        from lp_all_metrics_with_performance_and_office_traffic_and_grt s
+        left join teampulse_lp_upath u on u.unit_rk = s.mng_unit_rk::text
+        where s.leaf_lvl > 0 and s.report_month = (select lm from teampulse_lp_cal)
+    ) x
+) e
+where coalesce(e.hc_total_cnt, 0) > 0;
+"""
+OU_ANCHOR = "-- 09.11 (владелец: найм — событие дня найма): разбивки найма"
+# 3) движение по грейдам — замкнутый водопад Hub (параграф «hub · 4в»), где вместо специализации строки — «грейд|сеньорность»
+#    (сеньорность сведена в Junior / Middle / Senior/Lead, как в «ЛП-Динамика численности»): таблицы teampulse_lp_g*,
+#    витрина teampulse_lp_flgr. Те же правила принадлежности, найма, оттока и переводов; смена грейда внутри узла —
+#    chg_sp = 1 (как смена специализации у Hub)
+FLOW_TITLE = 'hub · 4в водопад (движение, замкнутое)'
+GR_TITLE = 'lp · движение по грейдам (замкнутое)'
+SP_EXPR = "translate(coalesce(nullif(trim(x.employee_specialization_desc::text), ''), '-'), E'\\t\\n|', '  /')"
+GR_EXPR = ("(translate(coalesce(nullif(nullif(trim(x.grade::text), ''), '-'), 'n/a'), E'\\t\\n|', '  /') || '|' ||\n"
+           "            case when trim(x.seniority::text) in ('Intern', 'Junior+', 'Junior') then 'Junior'\n"
+           "                 when trim(x.seniority::text) in ('Middle+', 'Middle') then 'Middle'\n"
+           "                 when trim(x.seniority::text) in ('Senior+', 'Lead', 'Senior', 'Chief') then 'Senior/Lead'\n"
+           "                 else translate(coalesce(nullif(nullif(trim(x.seniority::text), ''), '-'), 'n/a'), E'\\t\\n|', '  /') end)")
+GR_HEAD = """-- =============================================================================
+-- ЛП · движение по грейдам (21.12, задание «восстановить таблицу по грейдам в «Движении персонала»»).
+-- Таблица по грейдам была в дашборде ЛП (ноутбук «ЛП-Динамика численности», dinamika_chislennosti_lp): по грейду —
+-- на начало, найм, пришли в грейд, в профессию, в активную, отток, ушли из грейда, из профессии, из активной, на конец.
+-- Дашборд ЛП собран на движке Hub, а в «Движении персонала» Hub таблицы по грейдам нет — она пропала при переходе.
+-- Здесь — замкнутый водопад Hub (параграф «hub · 4в», те же правила), строка — «грейд|сеньорность» вместо специализации:
+--   начало + найм − отток + в − из = конец по построению; «в / из» датасет делит на смену грейда внутри профессии
+--   (chg_sp = 1), приход из другой профессии или в численность (chg_unit = 1) и смену типа численности / среза фильтров.
+-- Генератор: tests/mk_lp_yaml.py (копия «hub · 4в» с заменой выражения специализации и имён таблиц).
+-- =============================================================================
+"""
+
 
 def main():
     d = yaml.safe_load(open(HUB, encoding='utf-8'))
@@ -157,19 +224,56 @@ def main():
             q['title'] = 'Team Pulse · Лидеры профессий — что собирает ноутбук'
         elif p['shebang'] != 'md':
             q['code'] = tr(p.get('code') or '')
+        if p['title'] == 'EXEC build_all_metrics':
+            if 'HUB_FIELDS = [\n]' not in q['code']:
+                sys.exit('в EXEC build_all_metrics Hub изменился HUB_FIELDS — проверить вручную')
+            q['code'] = q['code'].replace('HUB_FIELDS = [\n]', 'HUB_FIELDS = [\n' + OU_FIELD + ']')
+        if p['title'] == 'hub · 4 разрезы':
+            if q['code'].count(OU_ANCHOR) != 1:
+                sys.exit('в «hub · 4 разрезы» не найдено место для разреза ou — проверить вручную')
+            q['code'] = q['code'].replace(OU_ANCHOR, OU_SQL.strip('\n') + '\n\n' + OU_ANCHOR)
+        if p['title'] == 'to click':
+            a = "    'teampulse_lp_flow': 'prod_proteus.teampulse_lp_flow',\n"
+            if a not in q['code']:
+                sys.exit('в «to click» не найдена выгрузка teampulse_lp_flow — проверить вручную')
+            q['code'] = q['code'].replace(a, a + "    # ЛП, 21.12: движение по грейдам (замкнутый водопад, строка — грейд|сеньорность)\n"
+                                          "    'teampulse_lp_flgr': 'prod_proteus.teampulse_lp_flgr',\n")
         if p['title'] == 'hub · 2 логины и AI':
             q['code'] = q['code'].replace("HUB_HEAD_SRC = [('lp_hr_day', 'calendar_dt'),\n                ('prod_v_emart.mdm_employee_structure_d', 'business_dt')]",
                                           "HUB_HEAD_SRC = [('lp_hr_day', 'calendar_dt')]   # ЛП: руководитель узла — лидер профессии")
-        q['sid'] = str(uuid.uuid4())
+        q['sid'] = str(uuid.uuid5(uuid.NAMESPACE_URL, 'lp-teampulse/' + q['title']))
         out.append(q)
+        if p['title'] == FLOW_TITLE:
+            g = q['code']
+            if g.count(SP_EXPR) != 2:
+                sys.exit('в «hub · 4в» выражение специализации встречается не дважды — проверить вручную')
+            g = g.replace(SP_EXPR, GR_EXPR)
+            for a, b in (('teampulse_lp_fdts', 'teampulse_lp_gfdts'), ('teampulse_lp_flp', 'teampulse_lp_gflp'),
+                         ('teampulse_lp_flg', 'teampulse_lp_gflg'), ('teampulse_lp_flh', 'teampulse_lp_gflh'),
+                         ('teampulse_lp_fle', 'teampulse_lp_gfle'), ('teampulse_lp_flow', 'teampulse_lp_flgr')):
+                g = re.sub(r'\b' + a + r'\b', b, g)
+            g = GR_HEAD + g + (
+                "\n\n-- строки юнитов (sp_cd = '-') у грейдов не нужны: в отчёте их даёт teampulse_lp_flow\n"
+                "delete from teampulse_lp_flgr where sp_cd = '-';\nanalyze teampulse_lp_flgr;\n\n"
+                "-- проверка: у каждой строки «грейд × узел × месяц × срез» начало + найм − отток + в − из = конец\n"
+                "select count(*) as rows_n, count(distinct node_rk) as nodes_n,\n"
+                "       sum(case when beg_cnt + hire_cnt - fire_cnt + tin_cnt - tout_cnt <> fin_cnt then 1 else 0 end) as unbalanced_keys\n"
+                "from (select node_rk, report_month, sp_cd, paint_cd, it_cd, staff_cd, act_cd,\n"
+                "             sum(beg_cnt) as beg_cnt, sum(hire_cnt) as hire_cnt, sum(fire_cnt) as fire_cnt,\n"
+                "             sum(tin_cnt) as tin_cnt, sum(tout_cnt) as tout_cnt, sum(fin_cnt) as fin_cnt\n"
+                "      from teampulse_lp_flgr group by 1, 2, 3, 4, 5, 6, 7) t;\n")
+            out.append({'sid': str(uuid.uuid5(uuid.NAMESPACE_URL, 'lp-teampulse/' + GR_TITLE)), 'title': GR_TITLE,
+                        'shebang': 'gp', 'code': g, 'isEnabled': True})
         if p['title'] == 'step1: tables_wait':
             q['code'] = q['code'].replace('lp_hr_day', 'usr_cross_data.hr_executive_proteus')
             q['code'] = re.sub(r"(awaited_tables\s*=\s*\[)", r'\1\n    "usr_cross_data.access_to_digest_lp",', q['code'], count=1)
         if p['title'] == 'step2: Проверка готовности таблиц через DAL':
             q['code'] = q['code'].replace("lp_hr_day", "usr_cross_data.hr_executive_proteus")
-            out.append({'sid': str(uuid.uuid4()), 'title': 'lp · источник по профессиям', 'shebang': 'gp',
+            out.append({'sid': str(uuid.uuid5(uuid.NAMESPACE_URL, 'lp-teampulse/lp-source')), 'title': 'lp · источник по профессиям', 'shebang': 'gp',
                         'code': SRC_SQL.strip('\n') + '\n', 'isEnabled': True})
     titles = [p['title'] for p in out]
+    if GR_TITLE not in titles:
+        sys.exit('нет параграфа «hub · 4в» — движение по грейдам некуда вставить')
     if 'lp · источник по профессиям' not in titles:
         sys.exit('нет шага step2 — источник ЛП некуда вставить')
     nd = dict(d); nd['paragraphs'] = out; nd['title'] = 'ЛП — ноут Team Pulse'
@@ -178,7 +282,7 @@ def main():
     with open(OUT, 'w', encoding='utf-8') as f:
         yaml.safe_dump(nd, f, allow_unicode=True, sort_keys=False, width=10000)
     left = [t for t in ('teampulse_hub', 'usr_cross_data.hr_executive_proteus') if any(t in (p.get('code') or '') for p in out
-            if p['title'] not in ('lp · источник по профессиям', 'step1: tables_wait', 'step2: Проверка готовности таблиц через DAL')
+            if p['title'] not in ('lp · источник по профессиям', GR_TITLE, 'step1: tables_wait', 'step2: Проверка готовности таблиц через DAL')
             and p['shebang'] != 'md')]
     print(OUT, len(out), 'параграфов; переименовано таблиц:', len(local), '; остались ссылки на Hub:', left or 'нет')
 

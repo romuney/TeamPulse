@@ -1,0 +1,31 @@
+/* ===== ЛП, 21.12: подразделения профессии (правая колонка вкладок) и таблица по грейдам («Движение персонала») ===== */
+/* блок «Где работают» — своя колонка справа от содержимого вкладки (под степпером глав), ширина 272px — как колонка
+   выводов Hub; панель уже 720px — колонка уходит под содержимое */
+.lp-cols{display:block;flex:none}
+.lp-main{min-width:0}
+.lp-side{min-width:0;margin-top:var(--chart-gap);padding-top:var(--s6);border-top:1px solid var(--line2)}
+@container stp (min-width:720px){
+  .lp-cols{display:grid;grid-template-columns:minmax(0,1fr) 272px;column-gap:var(--s10);align-items:start}
+  .lp-side{margin-top:0;padding:0 0 32px var(--s9);border-top:0;border-left:1px solid var(--line2);align-self:stretch}
+}
+.lp-ou{min-width:0}
+.lp-ou-scope{margin:-2px 0 var(--s5);font-size:var(--fs-note);color:var(--ink2);line-height:1.35}
+.lp-ou-empty,.lp-ou-note{margin:var(--s4) 0 0;font-size:var(--fs-note);color:var(--muted);line-height:1.45}
+#view .ptable.lp-ou-t{width:100%;min-width:0;table-layout:fixed}
+#view .ptable.lp-ou-t td,#view .ptable.lp-ou-t th{height:auto;min-height:var(--row-h);padding-top:6px;padding-bottom:6px;vertical-align:top}
+#view .ptable.lp-ou-t th{text-align:right;white-space:nowrap}
+#view .ptable.lp-ou-t th.txt{text-align:left}
+#view .ptable.lp-ou-t td:not(.txt){text-align:right;white-space:nowrap;padding-left:4px}
+/* названия не режем: переносятся целиком, без многоточия (задание, «не допускать обрезания названий») */
+#view .ptable.lp-ou-t td.txt .row-body,#view .ptable.lp-ou-t td.txt .unit-sub{white-space:normal;overflow:visible;text-overflow:clip;
+  overflow-wrap:anywhere;display:block}
+#view .ptable.lp-ou-t tr.lvl2 td.txt{padding-left:16px}
+#view .ptable.lp-ou-t tr.lp-na td.txt .row-body{color:var(--ink2)}
+#view .ptable.lp-ou-t tr.lp-rest{cursor:pointer}
+/* таблица по грейдам — тот же вид, что «Движение по специализациям»; суммы и изменение — жирным */
+.lp-gr{margin-top:var(--chart-gap)}
+.ptable.lp-gr-t td.lp-sum{font-weight:var(--fw-bold)}
+.ptable.lp-gr-t td.txt{min-width:96px}
+/* 13 колонок: подписи колонок — в две-три строки, чтобы таблица помещалась в панель без прокрутки на обычном экране */
+#view .ptable.spm4.lp-gr-t th.num,#view .ptable.spm4.lp-gr-t th.num.spm-hc{white-space:normal;height:auto;min-width:50px;vertical-align:bottom;line-height:1.2}
+#view .ptable.spm4.lp-gr-t td.num{padding-left:6px}

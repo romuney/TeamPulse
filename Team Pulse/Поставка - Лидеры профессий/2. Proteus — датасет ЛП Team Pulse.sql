@@ -1,6 +1,7 @@
 {#- Team Pulse · Лидеры профессий — датасет. Собран tests/mk_lp_dataset.py из датасета TeamPulse Hub (единая поставка):
     таблицы prod_proteus.teampulse_lp_* (ноутбук «1. Helicopter — ноут ЛП Team Pulse.yaml»); сегмент — общий
     «Лидеры профессий» для всех логинов; IN по подзапросам к таблицам — через has() (ошибка globalIn на бою, 18.12).
+    ЛП, 21.12: разрез ou (подразделения профессии) и ветка fgm (движение по грейдам, teampulse_lp_flgr).
     Остальное — как в Hub; правки логики — в Hub и пересборка. -#}
 {#- ============================================================================
     teampulse_lp — датасет чарта TeamPulse Hub на таблицах ноутбука сборки
@@ -675,8 +676,8 @@ WITH
         {#- поставка 136, п. 19: посещения и рабочие дни города по месяцам (ocm ocdm) — динамика посещаемости выбранного
             города: только у выбранного юнита. П. 17: календарь по дням (dw do) — ещё и у подразделений первого уровня
             (строки таблицы): клик по строке пересчитывает календарь и дни недели #}
-        AND (ifNull(mx_key, '') NOT IN ('es', 'en', 'ocm', 'ocdm', 'dw', 'do') OR node_rk = cxs
-             OR (ifNull(mx_key, '') IN ('dw', 'do') AND has((SELECT groupArray(id) FROM st2 WHERE pid = cxs), node_rk)))
+        AND (ifNull(mx_key, '') NOT IN ('es', 'en', 'ocm', 'ocdm', 'dw', 'do', 'ou') OR node_rk = cxs
+             OR (ifNull(mx_key, '') IN ('dw', 'do', 'ou') AND has((SELECT groupArray(id) FROM st2 WHERE pid = cxs), node_rk)))
         {#- поставка 109 (скорость): помесячные уходы по специализации xsm заменены замкнутым водопадом fsm (поставка 105) —
             в ответ не идут #}
         AND ifNull(mx_key, '') != 'xsm'
@@ -799,6 +800,40 @@ WITH
           AND {{ cond() }} AND trf_kind IN ('h', 'i')
       )
       ARRAY JOIN arrayZip([1, 2, 3, 4, 5, 6], vv) AS kv
+      GROUP BY u3, spx, yr, mo, kv.1
+      HAVING sum(kv.2) > 0
+      )
+      GROUP BY u3, spx, yr
+      {% endif %}
+      {% if P_FLOW %}{{ ua(U1) }}
+      {#- ЛП, 21.12: движение по грейдам — замкнутый водопад teampulse_lp_flgr (строка «грейд|сеньорность»), 13 последних месяцев
+          (окно водопада «Движения персонала» — 12 месяцев отчёта, как в дашборде ЛП; чарт берёт начало первого месяца окна,
+          события окна и конец последнего месяца): «*грейд|сеньорность|ГГГГ|вид ММ:число,…», вид — цифра (0 начало, 1 найм, 2 отток, 3 / 4 в профессию / из,
+          5 / 6 в грейд / из, 7 / 8 смена типа численности или среза фильтров, 9 конец). Начало + найм − отток + 3 + 5 + 7 −
+          4 − 6 − 8 = конец по каждой строке #}
+      {#- смена грейда: chg_sp = 1 и другая сторона перехода в выбранных фильтрах или пустая (найм в одном грейде, к концу
+          месяца — в другом); иначе смена грейда вместе со сменой типа численности или среза — «в / из активной», как у
+          водопада юнита (FLW) #}
+      {% set GOK = '(' ~ fchg('chg_sp', 0) ~ " = 1 AND (" ~ OTHIN ~ " OR concat(ifNull(toString(oth_act_cd), ''), ifNull(toString(oth_paint_cd), ''), ifNull(toString(oth_it_cd), ''), ifNull(toString(oth_staff_cd), '')) = ''))" %}
+      SELECT u3, 'fgm' AS k3, concat('*', spx, '|', yr, '|', arrayStringConcat(arraySort(groupArray(ev)), ',')) AS v3, toFloat64(1) AS n4
+      FROM
+      (
+      SELECT ifNull(node_rk, '') AS u3, spx, yr, concat(toString(kv.1), mo, ':', toString(round(sum(kv.2), 1))) AS ev
+      FROM
+      (
+        SELECT node_rk, ifNull(sp_cd, '-') AS spx, formatDateTime(report_month, '%Y') AS yr, formatDateTime(report_month, '%m') AS mo,
+               [toFloat64(beg_cnt), toFloat64({{ 'hire_cnt' if act_on else 'hco_cnt' }}), toFloat64(fire_cnt),
+                toFloat64(tin_cnt) * toFloat64({{ fchg('chg_unit', 1) }} = 1), toFloat64(tout_cnt) * toFloat64({{ fchg('chg_unit', 1) }} = 1),
+                toFloat64(tin_cnt) * toFloat64({{ fchg('chg_unit', 1) }} = 0 AND {{ GOK }}),
+                toFloat64(tout_cnt) * toFloat64({{ fchg('chg_unit', 1) }} = 0 AND {{ GOK }}),
+                toFloat64(tin_cnt) * toFloat64({{ fchg('chg_unit', 1) }} = 0 AND NOT {{ GOK }} AND NOT {{ OTHIN }}),
+                toFloat64(tout_cnt) * toFloat64({{ fchg('chg_unit', 1) }} = 0 AND NOT {{ GOK }} AND NOT {{ OTHIN }}),
+                toFloat64(fin_cnt)] AS vv
+        FROM prod_proteus.teampulse_lp_flgr
+        WHERE node_rk IN {{ PK }} AND {{ GRID }} AND report_month >= addMonths(cxlm, -12)
+          AND {{ cond() }} AND ifNull(sp_cd, '-') <> '-'
+      )
+      ARRAY JOIN arrayZip([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], vv) AS kv
       GROUP BY u3, spx, yr, mo, kv.1
       HAVING sum(kv.2) > 0
       )
