@@ -4,7 +4,9 @@ the unit where the login is head; several -> the default unit (scope) if among t
 columns -> empty strings (the report works as before).
 21.12 (owner): two more texts of the same unit — sd2 = segment_desc_full (why the manager is assigned to the segment) and
 mr = metric_rationale (description of the segment); NULL / empty -> empty strings; quotes, a backslash and a line break
-survive toJSONString. The subquery is also run under the old analyzer and with join_use_nulls / prefer_column_name_to_alias.
+survive toJSONString. Not a head anywhere -> the former answer without sd2 / mr (the fallback string stays as it was: the
+split delivery's generator cuts the block by it); the chart reads missing keys as empty texts.
+The subquery is also run under the old analyzer and with join_use_nulls / prefer_column_name_to_alias.
 usage: <venv with chdb and jinja2>/bin/python segment_dataset.py
 """
 import json, re, tempfile
@@ -19,6 +21,7 @@ WHY = 'Руководит подразделением в IT-направлен�
 ABOUT = 'Руководители IT-команд, в фокусе — найм, текучесть и рост'
 TRICKY = 'Команды "IT": найм и\\две строки,\nвторая строка'      # quotes, a backslash, a line break
 EMPTY = {'u': '', 's': '', 'sd': '', 'm': '', 'sd2': '', 'mr': ''}
+NOHEAD = {'u': '', 's': '', 'sd': '', 'm': ''}                 # not a head: the former fallback answer, no sd2 / mr
 
 def seg_sql(login, scope):
     q = tpl.render(current_username=lambda: login, filter_values=lambda k: [])
@@ -64,13 +67,13 @@ with tempfile.TemporaryDirectory() as tmp:
     assert run('A.HEAD', '1') == r11                              # case-insensitive login, the same unit
     assert run('boss', '1') == dict(EMPTY, u='1')                 # head without a segment -> the unit, all texts empty
     assert run('empty.head', '1')['s'] == '' and run('empty.head', '1')['m'] == ''
-    assert run('someone', '1') == EMPTY                           # not a head anywhere -> empty, no error
+    assert run('someone', '1') == NOHEAD                          # not a head anywhere -> the former empty answer, no error
     # the same answer under the old analyzer and with join_use_nulls / prefer_column_name_to_alias
     for settings in ('allow_experimental_analyzer = 0', 'join_use_nulls = 1', 'prefer_column_name_to_alias = 1',
                      'join_use_nulls = 1, prefer_column_name_to_alias = 1'):
         assert run('a.head', '22', settings) == r22, settings
         assert run('a.head', '1', settings) == r11, settings
-        assert run('someone', '1', settings) == EMPTY, settings
+        assert run('someone', '1', settings) == NOHEAD, settings
     db.close()
 print('PASS: meta.seg — unit where the login is head, default unit first then topmost, case-insensitive login, '
       'empty segment / metrics / texts / non-head -> empty strings; sd2 (why in the segment) and mr (about the segment) as is, '

@@ -16,8 +16,7 @@ PROFS = ['BI Analyst', 'Golang', 'QA', 'Дизайнер', 'Аналитик д�
 def extra(pg):
     pg.run("""
       DROP TABLE IF EXISTS usr_cross_data.team_pulse_manager_segments;
-      CREATE TABLE usr_cross_data.team_pulse_manager_segments (mdm_employee_rk bigint, priority_segment text, priority_segment_desc text,
-                                                               segment_name_new text, segment_desc_full text, metric_rationale text);
+      CREATE TABLE usr_cross_data.team_pulse_manager_segments (mdm_employee_rk bigint, priority_segment text, priority_segment_desc text);
       DROP TABLE IF EXISTS usr_cross_data.team_pulse_segment_metrics;
       CREATE TABLE usr_cross_data.team_pulse_segment_metrics (segment text, block_id_array text[]);
       ALTER TABLE prod_v_dds_dic.employee_specialization ADD COLUMN IF NOT EXISTS employee_profession_dk int;

@@ -526,7 +526,9 @@ WITH
                  бы всю строку meta.
                  21.12 (владелец, ноутбук от 21.12): ещё два текста того же юнита — sd2 = segment_desc_full (почему руководитель
                  отнесён к сегменту) и mr = metric_rationale (описание самого сегмента); читает чарт (ⓘ у названия сегмента и две строки
-                 в окне настройки). Колонки обязательны: без нового ноутбука запрос падает — сначала ноутбук, потом датасет #}
+                 в окне настройки). Не руководитель — прежний пустой ответ без sd2 / mr: запасная строка не меняется, на неё опирается
+                 генератор датасетов «по частям»; чарт читает отсутствие ключей как пустые тексты.
+                 Колонки обязательны: без нового ноутбука запрос падает — сначала ноутбук, потом датасет #}
              ',"seg":', ifNull((SELECT concat('{"u":', toJSONString(sg.1), ',"s":', toJSONString(sg.2), ',"sd":', toJSONString(sg.3),
                                        ',"m":', toJSONString(sg.4), ',"sd2":', toJSONString(sg.5), ',"mr":', toJSONString(sg.6), '}')
                          FROM (SELECT tuple(ifNull(unit_rk, ''), ifNull(toString(segment), ''), ifNull(toString(segment_desc), ''),
@@ -535,7 +537,7 @@ WITH
                                FROM prod_proteus.teampulse_hub_unit
                                WHERE lowerUTF8(trimBoth(ifNull(toString(head_login), ''))) = {{ me() }} AND {{ me() }} != ''
                                ORDER BY ifNull(unit_rk, '') = cxs DESC, toInt32(ifNull(unit_lvl, 0)), ifNull(unit_rk, '')
-                               LIMIT 1)), '{"u":"","s":"","sd":"","m":"","sd2":"","mr":""}'),
+                               LIMIT 1)), '{"u":"","s":"","sd":"","m":""}'),
              ',"req":', toJSONString({{ qa(unit_req) }}),
              ',"paint":', toJSONString({{ qa(F['paint']) }}),
              ',"it":', toJSONString({{ qa(F['it']) }}),
