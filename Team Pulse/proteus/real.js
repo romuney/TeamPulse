@@ -465,9 +465,11 @@ function build(data){
   return {
     n,pre,months,monthsExt,periodLabel,
     lm:str(meta.lm),today:str(meta.today),asof,reviewVersion:str(meta.rv),
-    /* 07.12: сегмент руководителя текущего логина — метрики для галочек «Настрой свой дашборд» (пусто — как раньше) */
+    /* 07.12: сегмент руководителя текущего логина — метрики для галочек «Настрой свой дашборд» (пусто — как раньше)
+       21.12 (владелец): описания сегмента — sd2 = segment_desc_full (почему руководитель отнесён к сегменту), mr = metric_rationale
+       (описание самого сегмента); старый ответ без полей — пустые строки */
     seg:meta.seg&&typeof meta.seg==='object'?{unit:str(meta.seg.u),segment:str(meta.seg.s),desc:str(meta.seg.sd),
-      metrics:str(meta.seg.m).split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean)}:null,
+      metrics:str(meta.seg.m).split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean),why:str(meta.seg.sd2),about:str(meta.seg.mr)}:null,
     rootId,scopeId:scopeU?scopeU.id:rootId,
     scopePath:scopeU?(pathOf(scopeU.id)||'T'):'T',
     defId:str(meta.def),

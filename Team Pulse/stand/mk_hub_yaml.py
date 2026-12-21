@@ -105,6 +105,9 @@ EXTRA = {
          "}"),
         # Адель, 29.10: владелец таблиц — d.stonis
         ("OWNERS = ['d.i.dyachenko',", "OWNERS = ['d.stonis',"),
+        # 21.12 (прод-ноутбук владельца «TeamPulse Hub_Prod»): выгрузка — с tenant_key
+        ("                clickhouse_table=target)\n",
+         "                clickhouse_table=target,\n                tenant_key = 'dwh3')\n"),
     ],
 }
 # порядок и состав: индекс параграфа TP 2.0 или новый параграф (заголовок, shebang, файл)

@@ -523,15 +523,19 @@ WITH
                  (teampulse_hub_unit.head_login); их несколько — юнит по умолчанию (scope), если он среди них, иначе верхний по
                  уровню. Сегмент, описание и рекомендованные метрики (ключи дашборда через запятую) — для галочек «Настрой свой
                  дашборд». Не руководитель или пусто — пустые строки: отчёт как раньше. Подзапрос без строк — NULL: без ifNull он обнулил
-                 бы всю строку meta #}
+                 бы всю строку meta.
+                 21.12 (владелец, ноутбук от 21.12): ещё два текста того же юнита — sd2 = segment_desc_full (почему руководитель
+                 отнесён к сегменту) и mr = metric_rationale (описание самого сегмента); читает чарт (ⓘ у названия сегмента и две строки
+                 в окне настройки). Колонки обязательны: без нового ноутбука запрос падает — сначала ноутбук, потом датасет #}
              ',"seg":', ifNull((SELECT concat('{"u":', toJSONString(sg.1), ',"s":', toJSONString(sg.2), ',"sd":', toJSONString(sg.3),
-                                       ',"m":', toJSONString(sg.4), '}')
+                                       ',"m":', toJSONString(sg.4), ',"sd2":', toJSONString(sg.5), ',"mr":', toJSONString(sg.6), '}')
                          FROM (SELECT tuple(ifNull(unit_rk, ''), ifNull(toString(segment), ''), ifNull(toString(segment_desc), ''),
-                                            ifNull(toString(suggested_metrics), '')) AS sg
+                                       ifNull(toString(suggested_metrics), ''), ifNull(toString(segment_desc_full), ''),
+                                       ifNull(toString(metric_rationale), '')) AS sg
                                FROM prod_proteus.teampulse_hub_unit
                                WHERE lowerUTF8(trimBoth(ifNull(toString(head_login), ''))) = {{ me() }} AND {{ me() }} != ''
                                ORDER BY ifNull(unit_rk, '') = cxs DESC, toInt32(ifNull(unit_lvl, 0)), ifNull(unit_rk, '')
-                               LIMIT 1)), '{"u":"","s":"","sd":"","m":""}'),
+                               LIMIT 1)), '{"u":"","s":"","sd":"","m":"","sd2":"","mr":""}'),
              ',"req":', toJSONString({{ qa(unit_req) }}),
              ',"paint":', toJSONString({{ qa(F['paint']) }}),
              ',"it":', toJSONString({{ qa(F['it']) }}),

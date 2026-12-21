@@ -672,6 +672,16 @@ function segDesc(S){
   const d=String(sg.desc==null?'':sg.desc).trim();
   return !d||/^(null|undefined)$/i.test(d)?'':d;
 }
+/* 21.12 (владелец, прод-ноутбук): описания сегмента из meta.seg — why = segment_desc_full (почему руководитель отнесён к
+   сегменту), about = metric_rationale (описание самого сегмента). Показ: подсказка ⓘ у названия сегмента в шапке и две строки
+   в блоке набора окна настройки. Текст как есть, но без переносов (перенос строки в подсказке — новый абзац); пусто, пробелы,
+   «null»/«undefined» и старый ответ без полей — текста нет */
+function segTexts(){
+  const sv=REAL&&REAL.seg, cl=x=>{const t=String(x==null?'':x).replace(/\s+/g,' ').trim();return /^(null|undefined)$/i.test(t)?'':t};
+  return {about:sv?cl(sv.about):'',why:sv?cl(sv.why):''};
+}
+/* подписи к двум текстам — одни для шапки и для окна настройки */
+const SEG_TX={about:['О сегменте','О сегменте.'],why:['Почему вы в нём','Почему вы в нём.']};
 /* 18.12 («Смотреть как пользователь» учитывает сегментацию): к какому сегменту отнесён логин, чьими глазами посчитан
    ответ, — для чипа в шапке. meta.seg датасет считает по me() (своему логину или логину «Смотреть как»): код и описание
    как есть, юнит сегмента — путь meta.seg.u, recs — рекомендованы ли метрики (SEG: есть известные ключи). Старый ответ
@@ -3919,7 +3929,7 @@ function reviewData(lp){
   return reviewFromMix(mx,REAL.reviewVersion);
 }
 
-window.TPDATA={SEG,segDesc,segOfViewer,segSet,segDiff,monWeekly,MW_N,REVIEW_SCALE,reviewData,reviewFromMix,REAL,bandN,MONTH_ABBR_GEN,MONTH_DAT,YEAR_START_EXT,WIN_FROM,WIN_TO,WIN_START,winSum,ASOF,PARTIAL,ASOF_LABEL,MATURING,matures,
+window.TPDATA={SEG,segDesc,segTexts,SEG_TX,segOfViewer,segSet,segDiff,monWeekly,MW_N,REVIEW_SCALE,reviewData,reviewFromMix,REAL,bandN,MONTH_ABBR_GEN,MONTH_DAT,YEAR_START_EXT,WIN_FROM,WIN_TO,WIN_START,winSum,ASOF,PARTIAL,ASOF_LABEL,MATURING,matures,
   SHOWN,OFF_SUBS,CLOSED_ONLY,closedOnly,lastIdx,PART_FLOW,partFlow,VERIFIED,VERIFIED_TIP,MISMATCH,MISMATCH_TIP,DIM,isStub,isDev,devStage,devPlan,DEV_PLAN,DEV_STAGES,PLAN_NOW,planCount,AUD_LABEL,kidsOf,defOf,unitsInScope,UNIT_WORDS,rowsOf,directNA,MIX_DIMS,MIX_BY_KEY,MIX_GROUPS,MIX_GROUP_COLOR,dimColor,GRADE_BY_SEN,MIX_LINKS,
   mixParts,mixCats,mixTree,bound,PICK,draftCount,mixMatrix,mixWeights,mixJoint,roundParts,roundMatrix,otherParts,
   PROF,SLICE_MAX,sliceable,sliceParse,sliceLabel,sliceShare,sliceGroups,aggregateSlice,lastValSlice,avgAge,HQ_LIGHT,HQN,hqLeaves,hqLight,HIRE_KINDS,hireKinds,monData,monKpi,monJudged,monCover,yoyMove,perSum,MPW,FLOW,SPM_FSM,MON_WEEKS,MON_MONTHS,

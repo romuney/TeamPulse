@@ -1,5 +1,9 @@
 -- =============================================================================
 -- TeamPulse Hub
+-- 17.12 (откат фикса «Недоработка» декабрь): категория за месяц берётся НАПРЯМУЮ из performance_metric_m,
+-- как мастер (ноут 964003, параграф 25015513) — без фильтра по рабочим дням. rk 913249 (больничный весь
+-- декабрь) снова считается «Недоработкой», как и в мастере. Численность отчёта не меняется; инвариант держится.
+
 -- перформанс (категории за месяц) и мониторинг по дням (27.10): средняя длительность рабочего дня, прогулы,
 -- работа в выходной, звонки и доля разговоров, сегменты. Поставка 71 — исправлено: деление на число плановых рабочих
 -- дней через nullif (у человека, который в месяце работал только в выходные, оно 0 — параграф падал); мониторинг по
@@ -179,7 +183,8 @@ select nm.*
     , case when coalesce(nm.hc_total_cnt, 0) = 1 then coalesce(perf.perf_low, 0) else 0 end    as perf_low
     , case when coalesce(nm.hc_total_cnt, 0) = 1 then coalesce(perf.perf_high, 0) else 0 end   as perf_high
     , case when coalesce(nm.hc_total_cnt, 0) = 1
-           then case when perf.mdm_employee_rk is null then 1 else coalesce(perf.perf_gray, 0) end else 0 end as perf_gray
+           then case when perf.mdm_employee_rk is null then 1 else coalesce(perf.perf_gray, 0) end
+           else 0 end as perf_gray
     , coalesce(pm.duration_plan_sum,0)/nullif(coalesce(pm.plan_day_cnt,0),0) as duration_hour -- Длительность рабочего дня в часах средняя
     , coalesce(pm.talk_plan_sum,0)/nullif(coalesce(pm.plan_day_cnt,0),0) as talk_call_duration_h -- Длительность звонков в часах средняя
     , coalesce(pm.absence, 0)          as absence -- прогул

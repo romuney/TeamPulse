@@ -528,8 +528,11 @@ WITH
                  (teampulse_lp_unit.head_login); их несколько — юнит по умолчанию (scope), если он среди них, иначе верхний по
                  уровню. Сегмент, описание и рекомендованные метрики (ключи дашборда через запятую) — для галочек «Настрой свой
                  дашборд». Не руководитель или пусто — пустые строки: отчёт как раньше. Подзапрос без строк — NULL: без ifNull он обнулил
-                 бы всю строку meta #}
-             ',"seg":', '{"u":"","s":"lp","sd":"Лидеры профессий: численность, движение, отток и найм по профессии","m":"hc_active,hc_total,hire,attrition,transfer_in,transfer_net,transfer_out,net_ytd,turnover_m,turnover_y,regret,nonregret,vac_open,vac_closed,time_to_fill,hire_plan,junior_share,internal_share"}',
+                 бы всю строку meta.
+                 21.12 (владелец, ноутбук от 21.12): ещё два текста того же юнита — sd2 = segment_desc_full (почему руководитель
+                 отнесён к сегменту) и mr = metric_rationale (описание самого сегмента); читает чарт (ⓘ у названия сегмента и две строки
+                 в окне настройки). Колонки обязательны: без нового ноутбука запрос падает — сначала ноутбук, потом датасет #}
+             ',"seg":', '{"u":"","s":"lp","sd":"Лидеры профессий: численность, движение, отток и найм по профессии","m":"hc_active,hc_total,hire,attrition,transfer_in,transfer_net,transfer_out,net_ytd,turnover_m,turnover_y,regret,nonregret,vac_open,vac_closed,time_to_fill,hire_plan,junior_share,internal_share","sd2":"","mr":""}',
              ',"req":', toJSONString({{ qa(unit_req) }}),
              ',"paint":', toJSONString({{ qa(F['paint']) }}),
              ',"it":', toJSONString({{ qa(F['it']) }}),

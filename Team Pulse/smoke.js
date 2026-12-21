@@ -74,7 +74,9 @@ fs.writeFileSync(probe,fs.readFileSync(path.join(dir,'app.js'),'utf8')+
   '\n  mixOpen:list=>{mixOpen.clear();(list||[]).forEach(k=>mixOpen.add(k));render();return $("#view").innerHTML},'+
   '\n  link:()=>shareLink(),'+
   '\n  tab:()=>S.tab, nav:()=>$("#navBlocks").innerHTML, st:()=>S,'+
-  '\n  chips:()=>{renderHead();return $("#chips").innerHTML}};');
+  '\n  chips:()=>{renderHead();return $("#chips").innerHTML},'+
+  /* 21.12: описания сегмента — карточка в шапке и шаги тура */
+  '\n  segNote:()=>{renderHead();return $("#segNote").innerHTML}, tour:()=>tourSteps("onepager").map(s=>s.sel||"*")};');
 const A=require(probe);
 fs.unlinkSync(probe);
 
@@ -2085,6 +2087,22 @@ checks.push(['третьей палитры нет: в экранах ни од�
     !/id="helpOvl"/.test(html)&&/id="btnHelp"/.test(html)&&/if\(t\.closest\('#btnHelp'\)\)\{tourStart\(/.test(app)&&
     sels.length>=18&&/drawer:true/.test(app)&&/demo:true/.test(app)&&/data-tact="nexttab"|'nexttab':'next'/.test(app)&&
     css.includes('.tr-sh{position:fixed;')&&css.includes('.tr-ring{position:fixed;')]);
+}
+
+/* 21.12, владелец: описания сегмента (sd2 / mr датасета) — ⓘ у названия в карточке шапки (подсказка) и две строки
+   в блоке набора окна настройки. В макете сегмента нет — значка и строк быть не может; новый элемент (ⓘ) — свой шаг
+   в туре (TR-20), он же пропускается сам, когда цели нет; подсказка — общим конструктором, не title= */
+{
+  const app=fs.readFileSync(path.join(dir,'app.js'),'utf8'), data=fs.readFileSync(path.join(dir,'data.js'),'utf8');
+  const note=A.segNote(), tour=A.tour(), tx=D.segTexts(), i=tour.indexOf('#segNote .seg-info');
+  const fn=app.slice(app.indexOf('function segInfo(){'),app.indexOf('function segPickTx(){'));
+  checks.push(['21.12: описания сегмента — без сегмента ⓘ в шапке нет, помощник отдаёт два пустых текста',
+    !/seg-info/.test(note)&&!/seg-card/.test(note)&&typeof tx==='object'&&Object.keys(tx).sort().join()==='about,why'&&!tx.about&&!tx.why]);
+  checks.push(['21.12: в туре есть шаг «О сегменте» (ⓘ у названия сегмента) — после «Фильтры и сравнение»',
+    i>0&&tour[i-1]==='#chips'&&/aria-label="О сегменте и почему вы в нём">i<\/span>/.test(fn)]);
+  checks.push(['21.12: подсказка ⓘ — общим конструктором (U.tipAttr), без title=; подписи к текстам одни для шапки и окна',
+    /U\.tipAttr\(\{title:'Ваш сегмент',text\}\)/.test(fn)&&!/title="/.test(fn)&&
+    /const SEG_TX=\{about:\['О сегменте','О сегменте\.'\],why:\['Почему вы в нём','Почему вы в нём\.'\]\};/.test(data)]);
 }
 
 /* 11.11, итерация «MoM и меню»: MoM — только значение (периоды в подсказке), значки у графиков, кнопка меню с aria-expanded */

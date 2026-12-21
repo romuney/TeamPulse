@@ -2,6 +2,10 @@
 Renders the real template for a login, runs only the «seg» scalar subquery against a synthetic prod_proteus.teampulse_hub_unit:
 the unit where the login is head; several -> the default unit (scope) if among them, else the topmost; not a head or empty
 columns -> empty strings (the report works as before).
+21.12 (owner): two more texts of the same unit — sd2 = segment_desc_full (why the manager is assigned to the segment) and
+mr = metric_rationale (description of the segment); NULL / empty -> empty strings; quotes, a backslash and a line break
+survive toJSONString. The subquery is also run under the old analyzer and with join_use_nulls / prefer_column_name_to_alias.
+usage: <venv with chdb and jinja2>/bin/python segment_dataset.py
 """
 import json, re, tempfile
 from pathlib import Path
@@ -11,6 +15,10 @@ from chdb import session
 root = Path(__file__).resolve().parents[2]
 sql = next((root / 'Поставка — TeamPulse Hub').glob('2. *.sql')).read_text()
 tpl = Environment(extensions=['jinja2.ext.do']).from_string(sql)
+WHY = 'Руководит подразделением в IT-направлении'
+ABOUT = 'Руководители IT-команд, в фокусе — найм, текучесть и рост'
+TRICKY = 'Команды "IT": найм и\\две строки,\nвторая строка'      # quotes, a backslash, a line break
+EMPTY = {'u': '', 's': '', 'sd': '', 'm': '', 'sd2': '', 'mr': ''}
 
 def seg_sql(login, scope):
     q = tpl.render(current_username=lambda: login, filter_values=lambda k: [])
@@ -20,28 +28,50 @@ def seg_sql(login, scope):
     assert sub.startswith('ifNull((SELECT concat(') and sub.endswith(')'), sub[:80]
     return 'SELECT ' + re.sub(r'\bcxs\b', "'" + scope + "'", sub)
 
+def lit(s):                                   # SQL literal of a cell; None -> NULL (columns come from gp_to_click — Nullable)
+    return 'NULL' if s is None else "'" + s.replace('\\', '\\\\').replace("'", "\\'") + "'"
+
+COLS = ('unit_rk Nullable(String), parent_rk Nullable(String), unit_lvl Nullable(Int32), unit_nm Nullable(String), '
+        'kids_cnt Nullable(Int32), path_rk Nullable(String), head_login Nullable(String), head_nm Nullable(String), '
+        'segment Nullable(String), segment_desc Nullable(String), suggested_metrics Nullable(String), '
+        'segment_desc_full Nullable(String), metric_rationale Nullable(String)')
+ROWS = [
+    ('1', '', 1, 'Компания', 2, '1', 'boss', '', None, None, None, None, None),
+    ('11', '1', 2, 'Отдел 11', 0, '1|11', 'A.Head', '', 'middle_it', 'Руководитель IT среднего звена',
+     'hc_total,turnover_y,hire', WHY, ABOUT),
+    ('22', '1', 2, 'Отдел 22', 0, '1|22', 'a.head', '', 'line_ops', 'Линейный руководитель', 'hc_total,ai_penetration', None, TRICKY),
+    ('33', '1', 2, 'Отдел 33', 0, '1|33', 'empty.head', '', '', None, '', None, None)]
+
 with tempfile.TemporaryDirectory() as tmp:
     db = session.Session(tmp)
     db.query('CREATE DATABASE prod_proteus')
-    db.query('''CREATE TABLE prod_proteus.teampulse_hub_unit (unit_rk Nullable(String), parent_rk Nullable(String),
-      unit_lvl Nullable(Int32), unit_nm Nullable(String), kids_cnt Nullable(Int32), path_rk Nullable(String),
-      head_login Nullable(String), head_nm Nullable(String), segment Nullable(String), segment_desc Nullable(String),
-      suggested_metrics Nullable(String)) ENGINE=Memory''')
-    db.query("""INSERT INTO prod_proteus.teampulse_hub_unit VALUES
-      ('1','',1,'Компания',2,'1','boss','',NULL,NULL,NULL),
-      ('11','1',2,'Отдел 11',0,'1|11','A.Head','','middle_it','Руководитель IT среднего звена','hc_total,turnover_y,hire'),
-      ('22','1',2,'Отдел 22',0,'1|22','a.head','','line_ops','Линейный руководитель','hc_total,ai_penetration'),
-      ('33','1',2,'Отдел 33',0,'1|33','empty.head','','',NULL,'')""")
-    def run(login, scope):
-        out = str(db.query(seg_sql(login, scope), 'TabSeparatedRaw')).strip()
+    db.query('CREATE TABLE prod_proteus.teampulse_hub_unit (' + COLS + ') ENGINE=Memory')
+    db.query('INSERT INTO prod_proteus.teampulse_hub_unit VALUES ' +
+             ','.join('(' + ','.join(str(c) if isinstance(c, int) else lit(c) for c in r) + ')' for r in ROWS))
+
+    def run(login, scope, settings=''):
+        out = str(db.query(seg_sql(login, scope) + (' SETTINGS ' + settings if settings else ''), 'TabSeparatedRaw')).strip()
         assert out and out != '\\N', (login, scope, out)
         return json.loads(out)
+
     # two units for a.head (login match is case-insensitive): the default one wins, else the topmost (then by id)
-    assert run('a.head', '22') == {'u': '22', 's': 'line_ops', 'sd': 'Линейный руководитель', 'm': 'hc_total,ai_penetration'}
-    assert run('a.head', '1')['u'] == '11'
-    assert run('boss', '1') == {'u': '1', 's': '', 'sd': '', 'm': ''}            # head without a segment -> empty strings
+    r22 = run('a.head', '22')
+    assert r22 == {'u': '22', 's': 'line_ops', 'sd': 'Линейный руководитель', 'm': 'hc_total,ai_penetration',
+                   'sd2': '', 'mr': TRICKY}, r22                 # NULL text -> empty string; special characters as is
+    r11 = run('a.head', '1')
+    assert r11 == {'u': '11', 's': 'middle_it', 'sd': 'Руководитель IT среднего звена', 'm': 'hc_total,turnover_y,hire',
+                   'sd2': WHY, 'mr': ABOUT}, r11                  # sd2 = why the manager is in the segment, mr = about the segment
+    assert run('A.HEAD', '1') == r11                              # case-insensitive login, the same unit
+    assert run('boss', '1') == dict(EMPTY, u='1')                 # head without a segment -> the unit, all texts empty
     assert run('empty.head', '1')['s'] == '' and run('empty.head', '1')['m'] == ''
-    assert run('someone', '1') == {'u': '', 's': '', 'sd': '', 'm': ''}          # not a head anywhere -> empty, no error
+    assert run('someone', '1') == EMPTY                           # not a head anywhere -> empty, no error
+    # the same answer under the old analyzer and with join_use_nulls / prefer_column_name_to_alias
+    for settings in ('allow_experimental_analyzer = 0', 'join_use_nulls = 1', 'prefer_column_name_to_alias = 1',
+                     'join_use_nulls = 1, prefer_column_name_to_alias = 1'):
+        assert run('a.head', '22', settings) == r22, settings
+        assert run('a.head', '1', settings) == r11, settings
+        assert run('someone', '1', settings) == EMPTY, settings
     db.close()
 print('PASS: meta.seg — unit where the login is head, default unit first then topmost, case-insensitive login, '
-      'empty segment / metrics / non-head -> empty strings')
+      'empty segment / metrics / texts / non-head -> empty strings; sd2 (why in the segment) and mr (about the segment) as is, '
+      'quotes, backslash and line breaks intact; the same under both analyzers and join_use_nulls / prefer_column_name_to_alias')

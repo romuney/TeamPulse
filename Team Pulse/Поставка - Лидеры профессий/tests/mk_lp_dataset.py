@@ -17,8 +17,12 @@ F2, F3 = os.path.join(ROOT, '2. Proteus — датасет ЛП Team Pulse.sql')
 SEG_M = ','.join(['hc_active', 'hc_total', 'hire', 'attrition', 'transfer_in', 'transfer_net', 'transfer_out', 'net_ytd',
                   'turnover_m', 'turnover_y', 'regret', 'nonregret',
                   'vac_open', 'vac_closed', 'time_to_fill', 'hire_plan', 'junior_share', 'internal_share'])
+# 21.12: sd2 / mr — описания сегмента руководителя (ноутбук Hub от 21.12); у профессий руководителей нет — пустые строки,
+# форма ответа та же, что у Hub, чтобы чарт читал оба одинаково
 SEG = ('\'{"u":"","s":"lp","sd":"Лидеры профессий: численность, движение, отток и найм по профессии",'
-       '"m":"' + SEG_M + '"}\'')
+       '"m":"' + SEG_M + '","sd2":"","mr":""}\'')
+# конец блока сегмента в файле 2 Hub — запасной ответ «нет сегмента»; та же форма, что meta.seg Hub (21.12 — с sd2 / mr)
+SEG_END = "'{\"u\":\"\",\"s\":\"\",\"sd\":\"\",\"m\":\"\",\"sd2\":\"\",\"mr\":\"\"}')"
 
 
 # Code 36 «Invalid local IN function name globalIn» на бою (18.12): новый анализатор ClickHouse при distributed_product_mode =
@@ -95,10 +99,10 @@ def main():
     s = open(F2_IN, encoding='utf-8').read()
     s = s.replace('teampulse_hub', 'teampulse_lp')
     a = s.find("',\"seg\":', ifNull((SELECT")
-    b = s.find("'{\"u\":\"\",\"s\":\"\",\"sd\":\"\",\"m\":\"\"}')", a)
+    b = s.find(SEG_END, a)
     if a < 0 or b < 0:
         sys.exit('в файле 2 Hub не найден блок сегмента — проверить вручную')
-    b += len("'{\"u\":\"\",\"s\":\"\",\"sd\":\"\",\"m\":\"\"}')")
+    b += len(SEG_END)
     s = s[:a] + "',\"seg\":', " + SEG + s[b:]
     for old, new in FIX:
         if old not in s:

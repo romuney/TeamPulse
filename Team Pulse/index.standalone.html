@@ -2948,6 +2948,13 @@ mark.hl{background:var(--act-line);color:var(--act-ink);border-radius:2px;paddin
 .sp-h .seg-ico{width:18px;height:18px}
 .sp-how{margin-left:auto;border:0;background:none;padding:0;font:inherit;font-size:var(--fs-note);color:var(--act);text-decoration:underline;cursor:help}
 .seg-pick .seg-n{padding:4px 12px 10px}
+/* 21.12 (владелец): описания сегмента — ⓘ у названия в карточке (в той же строке, высоту не меняет); в блоке набора окна
+   настройки — строки «подпися слева, текст справа» */
+.seg-n .seg-info{margin-left:var(--s3);vertical-align:2px}
+.seg-dl{display:flex;align-items:baseline;gap:var(--s5);padding:0 12px 8px;font-size:var(--fs-note);line-height:1.45}
+.sp-h+.seg-dl{padding-top:8px}
+.seg-dt{flex:0 0 118px;color:var(--muted)}
+.seg-dd{flex:1;min-width:0;color:var(--ink2);overflow-wrap:anywhere}
 .sp-st{display:flex;align-items:center;gap:10px;padding:8px 12px;font-size:var(--fs-note);border-top:1px solid var(--act-line)}
 .sp-st.ok{background:var(--green-bg);color:var(--green-tx)}
 .sp-st.ch{background:var(--warn-bg);color:var(--warn-tx)}
@@ -3772,6 +3779,16 @@ function segDesc(S){
   const d=String(sg.desc==null?'':sg.desc).trim();
   return !d||/^(null|undefined)$/i.test(d)?'':d;
 }
+/* 21.12 (владелец, прод-ноутбук): описания сегмента из meta.seg — why = segment_desc_full (почему руководитель отнесён к
+   сегменту), about = metric_rationale (описание самого сегмента). Показ: подсказка ⓘ у названия сегмента в шапке и две строки
+   в блоке набора окна настройки. Текст как есть, но без переносов (перенос строки в подсказке — новый абзац); пусто, пробелы,
+   «null»/«undefined» и старый ответ без полей — текста нет */
+function segTexts(){
+  const sv=REAL&&REAL.seg, cl=x=>{const t=String(x==null?'':x).replace(/\s+/g,' ').trim();return /^(null|undefined)$/i.test(t)?'':t};
+  return {about:sv?cl(sv.about):'',why:sv?cl(sv.why):''};
+}
+/* подписи к двум текстам — одни для шапки и для окна настройки */
+const SEG_TX={about:['О сегменте','О сегменте.'],why:['Почему вы в нём','Почему вы в нём.']};
 /* 18.12 («Смотреть как пользователь» учитывает сегментацию): к какому сегменту отнесён логин, чьими глазами посчитан
    ответ, — для чипа в шапке. meta.seg датасет считает по me() (своему логину или логину «Смотреть как»): код и описание
    как есть, юнит сегмента — путь meta.seg.u, recs — рекомендованы ли метрики (SEG: есть известные ключи). Старый ответ
@@ -7019,7 +7036,7 @@ function reviewData(lp){
   return reviewFromMix(mx,REAL.reviewVersion);
 }
 
-window.TPDATA={SEG,segDesc,segOfViewer,segSet,segDiff,monWeekly,MW_N,REVIEW_SCALE,reviewData,reviewFromMix,REAL,bandN,MONTH_ABBR_GEN,MONTH_DAT,YEAR_START_EXT,WIN_FROM,WIN_TO,WIN_START,winSum,ASOF,PARTIAL,ASOF_LABEL,MATURING,matures,
+window.TPDATA={SEG,segDesc,segTexts,SEG_TX,segOfViewer,segSet,segDiff,monWeekly,MW_N,REVIEW_SCALE,reviewData,reviewFromMix,REAL,bandN,MONTH_ABBR_GEN,MONTH_DAT,YEAR_START_EXT,WIN_FROM,WIN_TO,WIN_START,winSum,ASOF,PARTIAL,ASOF_LABEL,MATURING,matures,
   SHOWN,OFF_SUBS,CLOSED_ONLY,closedOnly,lastIdx,PART_FLOW,partFlow,VERIFIED,VERIFIED_TIP,MISMATCH,MISMATCH_TIP,DIM,isStub,isDev,devStage,devPlan,DEV_PLAN,DEV_STAGES,PLAN_NOW,planCount,AUD_LABEL,kidsOf,defOf,unitsInScope,UNIT_WORDS,rowsOf,directNA,MIX_DIMS,MIX_BY_KEY,MIX_GROUPS,MIX_GROUP_COLOR,dimColor,GRADE_BY_SEN,MIX_LINKS,
   mixParts,mixCats,mixTree,bound,PICK,draftCount,mixMatrix,mixWeights,mixJoint,roundParts,roundMatrix,otherParts,
   PROF,SLICE_MAX,sliceable,sliceParse,sliceLabel,sliceShare,sliceGroups,aggregateSlice,lastValSlice,avgAge,HQ_LIGHT,HQN,hqLeaves,hqLight,HIRE_KINDS,hireKinds,monData,monKpi,monJudged,monCover,yoyMove,perSum,MPW,FLOW,SPM_FSM,MON_WEEKS,MON_MONTHS,
@@ -14978,9 +14995,12 @@ function renderHead(){
        сегмента, «Изменить набор» (окно настройки на колонке «Метрики»). Без признаков уровня / направления / размера —
        их нет в датасете. Нет описания сегмента — прежний общий текст */
     const ss=sd?D.segSet():null;
+    /* 21.12 (владелец): у названия сегмента — ⓘ с двумя текстами из датасета: что это за сегмент и почему вы в нём.
+       Высота карточки та же; подсказку показывают наведение, фокус и касание. Текстов нет (старый датасет, пустые поля) —
+       значка нет, карточка как была */
     sn.classList.toggle('seg',!!sd);
     sn.innerHTML=sd?'<div class="seg-card" role="group" aria-label="Ваш сегмент">'+SEG_ICO+
-      '<div class="seg-tx"><div class="seg-k">Ваш сегмент</div><div class="seg-n">'+esc(sd)+'</div>'+
+      '<div class="seg-tx"><div class="seg-k">Ваш сегмент</div><div class="seg-n"><span class="seg-nm">'+esc(sd)+'</span>'+segInfo()+'</div>'+
       '<div class="seg-m">'+(ss?'Под сегмент включено <b>'+ss.metrics+'</b> '+U.plural(ss.metrics,['метрика','метрики','метрик'])+
         ' на <b>'+ss.tabs+'</b> '+U.plural(ss.tabs,['вкладке','вкладках','вкладках']):'Показаны все метрики')+'</div></div>'+
       '<button type="button" class="seg-act" data-setup="met" aria-haspopup="dialog">Изменить набор</button></div>'
@@ -14991,6 +15011,24 @@ function renderHead(){
   /* 20.10: последний месяц — текущий, данные по дату данных; закрыт — как раньше */
   if(fr)fr.innerHTML='<span class="dot"></span>'+(D.PARTIAL?'данные на <b>'+esc(D.ASOF_LABEL)+'</b>':'закрытый месяц <b>'+esc(D.CMP.cur)+'</b>');
 }
+/* 21.12 (владелец, выбор по оформлению): ⓘ у названия сегмента в шапке — подсказка из двух текстов ответа: «О сегменте»
+   (about — metric_rationale) и «Почему вы в нём» (why — segment_desc_full). Ни одного текста — значка нет. Разметку подсказки
+   собирает общий конструктор (U.tipAttr), снаружи esc() не зовём */
+function segInfo(){
+  /* «**» в тексте из данных конструктор подсказки прочитал бы как жирный (в окне настройки тот же текст показывается как есть) —
+     между звёздочками ставится невидимый неразрывный знак U+2060 */
+  const tx=D.segTexts(), text=segTxKeys(tx).map(k=>'**'+D.SEG_TX[k][1]+'** '+tx[k].replace(/\*\*/g,'*'+String.fromCharCode(8288)+'*')).join('\n');
+  if(!text)return '';
+  return '<span class="info seg-info" tabindex="0" data-tipfocus'+U.tipAttr({title:'Ваш сегмент',text})+
+    ' aria-label="О сегменте и почему вы в нём">i</span>';
+}
+/* те же два текста строками — в блоке набора окна настройки: подпись слева, текст целиком */
+function segPickTx(){
+  const tx=D.segTexts();
+  return segTxKeys(tx).map(k=>'<div class="seg-dl"><span class="seg-dt">'+D.SEG_TX[k][0]+'</span><span class="seg-dd">'+
+    esc(tx[k])+'</span></div>').join('');
+}
+function segTxKeys(tx){return ['about','why'].filter(k=>tx&&tx[k])}
 /* 30.10, шаг 1 (критики: «красные точки у 5 из 8 пунктов — ощущение пожара»): красная точка — только у блока, вывод
    которого «Требует действий»; остальные — серые. Тот же источник, что у вывода блока, — точка и вывод не спорят */
 /* 31.10 (поставка 82, «подлагивает»): сигналы всех блоков пересчитывались на каждый клик — шаг главы, вкладку,
@@ -15317,7 +15355,7 @@ function metricOpts(){
           'Для каждого сегмента заранее выбраны метрики, которые чаще всего важны руководителям похожих команд.\n'+
           'С этим набором отчёт открывается при входе. Галочки можно менять — набор сегмента возвращается одной кнопкой.'})+
         '>Как подбираем?</button></div>'+
-      (nm?'<div class="seg-n">'+esc(nm)+'</div>':'')+
+      (nm?'<div class="seg-n">'+esc(nm)+'</div>':'')+segPickTx()+
       (df.same?'<div class="sp-st ok">✓ Сейчас показан набор вашего сегмента — '+ss.metrics+' '+U.plural(ss.metrics,['метрика','метрики','метрик'])+'</div>'
         :'<div class="sp-st ch"><span>Набор изменён: '+[df.off?'<b>−'+df.off+'</b> '+U.plural(df.off,['метрика','метрики','метрик'])+' сегмента':'',
           df.add?'<b>+'+df.add+'</b> '+U.plural(df.add,['своя','свои','своих']):''].filter(Boolean).join(', ')+'</span>'+
@@ -16125,6 +16163,10 @@ function tourSteps(v){
       'Точка на значке — сигнал блока: красная — есть что разбирать. Кнопка сверху сворачивает панель до значков.'});
     add({sel:'#crumbs',lock:true,title:'Где вы',html:'Путь к подразделению: клик по уровню — перейти к нему, «↑ Уровнем выше» — к родителю.'});
     add({sel:'#chips',lock:true,title:'Фильтры и сравнение',html:'Применённые фильтры (× снимает фильтр), с чем сравниваем и тип численности.'});
+    /* 21.12: цель есть только при описании сегмента в ответе — иначе шаг пропускается сам */
+    add({sel:'#segNote .seg-info',lock:true,title:'О сегменте',
+      html:'Значок <b>i</b> у названия сегмента — подсказка: что это за сегмент и почему вы в нём. Те же два текста — в окне '+
+        '«Настрой свой дашборд», в наборе по вашему сегменту.'});
     add({sel:'#btnSetup',demo:true,done:()=>!$('#setupOvl').classList.contains('hidden'),title:'Настрой свой дашборд',
       html:'Подразделение, фильтры и метрики — в одном окне.',hint:'Нажмите на подсвеченную кнопку или «Показать».'});
     add({sel:'#setupOvl .sc-org',drawer:true,lock:true,title:'Управленческая структура',
