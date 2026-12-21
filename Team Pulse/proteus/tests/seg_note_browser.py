@@ -5,7 +5,7 @@ usage: python seg_note_browser.py   (CHROMIUM_PATH — необязательн�
 """
 from pathlib import Path
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
-import importlib.util, json, os, shutil, sys, threading
+import importlib.util, json, os, re, shutil, sys, threading
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -60,10 +60,11 @@ try:
         # 1. описание есть, юнит — тот самый: полный текст, описание полужирным, название = надпись кнопки
         pg, errs = open_page('seg')
         t = note(pg); btn = pg.locator('#btnSetup').inner_text().strip()
-        assert t.startswith('Твой сегмент определился как ' + DESC + '. В соответствии с этим сегментом предлагаем ознакомиться с метриками. ' + GENERAL), t
-        assert pg.locator('#segNote b').inner_text() == DESC
+        # 21.12: при описании сегмента — карточка «Ваш сегмент» вместо текста; кнопка «Изменить набор» — окно на колонке «Метрики»
+        assert pg.locator('#segNote .seg-card .seg-n').inner_text() == DESC and GENERAL not in t, t
+        assert re.search(r'включено \d+ метри\w* на \d+ вкладк', t), t
         act = pg.locator('#segNote [data-setup]')
-        assert act.inner_text().strip('«» ') == btn, (act.inner_text(), btn); clean(t, 'seg')
+        assert act.inner_text() == 'Изменить набор', act.inner_text(); clean(t, 'seg')
         # четвёртая строка: после путь → заголовок → чипы, в шапке, не в подсказке
         order = pg.evaluate("()=>{const h=document.querySelector('.rh-main');return [...h.children].map(e=>e.id||e.className)}")
         assert order == ['crumbs', 'rh-tl', 'chips', 'segNote'], order
@@ -80,11 +81,11 @@ try:
         # смена юнита: сегмент логина остаётся в строке (18.12-б)
         pa = pg.evaluate("()=>TPDATA.REAL.pick.path('A')"); assert pa
         pg.evaluate("p=>{history.replaceState(null,'','?tour=0&unit='+encodeURIComponent(p))}", pa); pg.reload(); pg.locator('#segNote').wait_for()
-        t = note(pg); assert t.startswith('Твой сегмент определился как ' + DESC), t; clean(t, 'seg→A')
+        t = note(pg); assert pg.locator('#segNote .seg-n').inner_text() == DESC, t; clean(t, 'seg→A')
         assert not errs, errs; pg.close()
         # 2. описание при пустом наборе метрик и юнит сегмента не тот, что открыт по умолчанию, — описание всё равно есть
         for name in ('nokeys', 'other'):
-            pg, errs = open_page(name); assert note(pg).startswith('Твой сегмент определился как ' + DESC), (name, note(pg)); assert not errs, errs; pg.close()
+            pg, errs = open_page(name); assert pg.locator('#segNote .seg-n').inner_text() == DESC, (name, note(pg)); assert not errs, errs; pg.close()
         # 3. пусто, пробелы, «null», NULL, нет seg — только общий текст
         for name in ('empty', 'spaces', 'nullstr', 'nullval', 'old'):
             pg, errs = open_page(name); t = note(pg)

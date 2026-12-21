@@ -2922,6 +2922,42 @@ mark.hl{background:var(--act-line);color:var(--act-ink);border-radius:2px;paddin
 .ptable.review-matrix.rv-wide.rv-nostar col{width:calc(100% / 10.5)}
 .ptable.review-matrix.rv-wide.rv-nostar col:first-child{width:calc(100% * 2.5 / 10.5)}
 
+/* ===== 21.12 — СЕГМЕНТ РУКОВОДИТЕЛЯ (макеты, вариант A): карточка в шапке, меню, блок в окне настройки ===== */
+.seg-ico{flex:none;color:var(--act)}
+.rh-note.seg{max-width:none}
+.seg-card{display:inline-flex;align-items:center;gap:var(--s7);max-width:640px;padding:10px 14px 10px 12px;border:1px solid var(--act-line);
+  border-left:4px solid var(--act);border-radius:var(--r3);background:var(--blue-bg)}
+.seg-card .seg-ico{width:34px;height:34px;padding:6px;border-radius:50%;background:#fff;border:1px solid var(--act-line)}
+.seg-tx{min-width:0;display:flex;flex-direction:column;gap:2px}
+.seg-k{font-size:var(--fs-micro);font-weight:var(--fw-bold);letter-spacing:.06em;text-transform:uppercase;color:var(--act)}
+.seg-n{font-size:var(--fs-lead);font-weight:var(--fw-bold);color:var(--ink);line-height:1.3}
+.seg-m{font-size:var(--fs-note);color:var(--ink2)}
+.seg-act{flex:none;margin-left:auto;border:0;border-radius:var(--r2);background:var(--act);color:#fff;font:inherit;font-size:var(--fs-body);
+  padding:8px 14px;cursor:pointer;white-space:nowrap}
+.seg-act:hover{filter:brightness(.94)}
+.seg-act:focus-visible{outline:1.5px solid var(--act);outline-offset:2px}
+.nav-h.seg{display:flex;align-items:center;gap:6px;color:var(--act-ink)}
+.nav-h.seg .seg-ico{width:13px;height:13px}
+.nav-off{margin:10px 10px 0;padding:9px 11px;border:1px dashed var(--line);border-radius:var(--r2);font-size:var(--fs-note);color:var(--muted);line-height:1.45}
+.nav-off button{display:block;border:0;background:none;padding:0;margin-top:2px;font:inherit;font-weight:var(--fw-bold);color:var(--act);cursor:pointer;text-align:left}
+.nav-off button:hover{text-decoration:underline}
+.nav-mini .nav-off,.nav-mini .nav-h.seg{display:none}
+.seg-pick{margin-bottom:10px;border:1px solid var(--act-line);border-radius:var(--r3);background:var(--blue-bg);overflow:hidden}
+.seg-pick.on{border:2px solid var(--act)}
+.sp-h{display:flex;align-items:center;gap:7px;padding:10px 12px 0}
+.sp-h .seg-ico{width:18px;height:18px}
+.sp-how{margin-left:auto;border:0;background:none;padding:0;font:inherit;font-size:var(--fs-note);color:var(--act);text-decoration:underline;cursor:help}
+.seg-pick .seg-n{padding:4px 12px 10px}
+.sp-st{display:flex;align-items:center;gap:10px;padding:8px 12px;font-size:var(--fs-note);border-top:1px solid var(--act-line)}
+.sp-st.ok{background:var(--green-bg);color:var(--green-tx)}
+.sp-st.ch{background:var(--warn-bg);color:var(--warn-tx)}
+.sp-st.ch span{flex:1}
+.sp-st button{flex:none;border:1px solid var(--act);background:#fff;color:var(--act-ink);border-radius:var(--r2);padding:5px 10px;font:inherit;
+  font-size:var(--fs-note);cursor:pointer;white-space:nowrap}
+.op-lbl{font-size:var(--fs-note);color:var(--muted);align-self:center;margin-right:2px}
+.mp-seg{display:inline-flex;flex:none}
+.mp-seg .seg-ico{width:12px;height:12px}
+
 </style>
 </head>
 <body>
@@ -2949,8 +2985,9 @@ mark.hl{background:var(--act-line);color:var(--act-ink);border-radius:2px;paddin
       <button class="nav-mini-btn" id="navMini" type="button" aria-label="Свернуть панель" aria-expanded="true" aria-controls="sideNav"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16M16 10l-2 2 2 2"/></svg></button></div>
     <div id="navOne"></div>
     <div class="nav-sep"></div>
-    <div class="nav-h">Блоки метрик</div>
+    <div class="nav-h" id="navBlocksH">Блоки метрик</div>
     <div id="navBlocks"></div>
+    <div id="navOff"></div>
     <!-- Подвал навигации: дежурный огонёк. Отдельная колонка, поэтому он
          физически не может перекрыть ни метрики, ни графики. -->
     <div class="nav-foot" id="navFoot"></div>
@@ -3039,6 +3076,7 @@ mark.hl{background:var(--act-line);color:var(--act-ink);border-radius:2px;paddin
       <section class="sc-col sc-met" aria-labelledby="scMetH">
         <div class="sc-h"><h4 id="scMetH">Метрики</h4><span>Настройте отображаемые метрики</span></div>
         <div class="fgrp last">
+          <div id="segPick"></div>
           <div class="opts tight" id="optPreset"></div>
           <div class="mpick" id="metricPick"></div>
           <div class="fhint" id="metricCount"></div>
@@ -3738,6 +3776,22 @@ function segDesc(S){
    ответ, — для чипа в шапке. meta.seg датасет считает по me() (своему логину или логину «Смотреть как»): код и описание
    как есть, юнит сегмента — путь meta.seg.u, recs — рекомендованы ли метрики (SEG: есть известные ключи). Старый ответ
    без meta.seg — null (сказать нечего) */
+/* 21.12 (владелец, макеты сегмента, вариант A): набор сегмента для шапки и окна настройки. segSet — скрытые при наборе
+   сегмента, сколько метрик (строки + графики AI) и вкладок он даёт; null — у сегмента нет известных метрик (SEG нет).
+   segDiff(S) — чем текущий набор отличается от сегмента: выключено метрик сегмента и добавлено своих (обязательные не в счёт) */
+function segSet(){
+  if(!SEG)return null;
+  const hid=hiddenForPreset('seg'), st={hiddenMetrics:hid};
+  return {hidden:hid,metrics:visibleCount(st)+aiChartsOn(st).length,tabs:visibleBlocks(st).length};
+}
+function segDiff(S){
+  const ss=segSet();if(!ss)return null;
+  const seg=new Set(ss.hidden), cur=new Set((S&&S.hiddenMetrics)||[]);
+  const keys=SHOWN.map(m=>m.key).filter(k=>!LOCKED_METRICS.has(k)).concat(AI_CHARTS.map(x=>x[0]));
+  let off=0,add=0;
+  keys.forEach(k=>{if(!seg.has(k)&&cur.has(k))off++;else if(seg.has(k)&&!cur.has(k))add++});
+  return {off,add,same:!off&&!add};
+}
 function segOfViewer(){
   const sv=REAL&&REAL.seg;
   if(!sv)return null;
@@ -6965,7 +7019,7 @@ function reviewData(lp){
   return reviewFromMix(mx,REAL.reviewVersion);
 }
 
-window.TPDATA={SEG,segDesc,segOfViewer,monWeekly,MW_N,REVIEW_SCALE,reviewData,reviewFromMix,REAL,bandN,MONTH_ABBR_GEN,MONTH_DAT,YEAR_START_EXT,WIN_FROM,WIN_TO,WIN_START,winSum,ASOF,PARTIAL,ASOF_LABEL,MATURING,matures,
+window.TPDATA={SEG,segDesc,segOfViewer,segSet,segDiff,monWeekly,MW_N,REVIEW_SCALE,reviewData,reviewFromMix,REAL,bandN,MONTH_ABBR_GEN,MONTH_DAT,YEAR_START_EXT,WIN_FROM,WIN_TO,WIN_START,winSum,ASOF,PARTIAL,ASOF_LABEL,MATURING,matures,
   SHOWN,OFF_SUBS,CLOSED_ONLY,closedOnly,lastIdx,PART_FLOW,partFlow,VERIFIED,VERIFIED_TIP,MISMATCH,MISMATCH_TIP,DIM,isStub,isDev,devStage,devPlan,DEV_PLAN,DEV_STAGES,PLAN_NOW,planCount,AUD_LABEL,kidsOf,defOf,unitsInScope,UNIT_WORDS,rowsOf,directNA,MIX_DIMS,MIX_BY_KEY,MIX_GROUPS,MIX_GROUP_COLOR,dimColor,GRADE_BY_SEN,MIX_LINKS,
   mixParts,mixCats,mixTree,bound,PICK,draftCount,mixMatrix,mixWeights,mixJoint,roundParts,roundMatrix,otherParts,
   PROF,SLICE_MAX,sliceable,sliceParse,sliceLabel,sliceShare,sliceGroups,aggregateSlice,lastValSlice,avgAge,HQ_LIGHT,HQN,hqLeaves,hqLight,HIRE_KINDS,hireKinds,monData,monKpi,monJudged,monCover,yoyMove,perSum,MPW,FLOW,SPM_FSM,MON_WEEKS,MON_MONTHS,
@@ -14920,8 +14974,17 @@ function renderHead(){
   const sn=$('#segNote');
   if(sn){
     const sd=D.segDesc(S), bs=$('#btnSetup'), bl=(bs&&bs.textContent.trim())||'Настрой свой дашборд';
-    sn.innerHTML=(sd?'Твой сегмент определился как <b>'+esc(sd)+'</b>. В соответствии с этим сегментом предлагаем ознакомиться с метриками. ':'')+
-      'Ты всегда можешь переключить юнит на другой тебе доступный и добавить/убрать метрики для отображения по кнопке '+
+    /* 21.12 (владелец, макеты сегмента, вариант A): сегмент — узкой карточкой: название, сколько метрик и вкладок даёт набор
+       сегмента, «Изменить набор» (окно настройки на колонке «Метрики»). Без признаков уровня / направления / размера —
+       их нет в датасете. Нет описания сегмента — прежний общий текст */
+    const ss=sd?D.segSet():null;
+    sn.classList.toggle('seg',!!sd);
+    sn.innerHTML=sd?'<div class="seg-card" role="group" aria-label="Ваш сегмент">'+SEG_ICO+
+      '<div class="seg-tx"><div class="seg-k">Ваш сегмент</div><div class="seg-n">'+esc(sd)+'</div>'+
+      '<div class="seg-m">'+(ss?'Под сегмент включено <b>'+ss.metrics+'</b> '+U.plural(ss.metrics,['метрика','метрики','метрик'])+
+        ' на <b>'+ss.tabs+'</b> '+U.plural(ss.tabs,['вкладке','вкладках','вкладках']):'Показаны все метрики')+'</div></div>'+
+      '<button type="button" class="seg-act" data-setup="met" aria-haspopup="dialog">Изменить набор</button></div>'
+      :'Ты всегда можешь переключить юнит на другой тебе доступный и добавить/убрать метрики для отображения по кнопке '+
       '<button type="button" class="rh-note-act" data-setup="1" aria-haspopup="dialog">«'+esc(bl)+'»</button>.';
   }
   const fr=$('#freshness');
@@ -14974,6 +15037,9 @@ const navWait=k=>{
   /*:split*/
   return '';
 };
+/* 21.12: значок сегмента (мишень) — карточка в шапке, подпись меню, блок и пометки в окне настройки */
+const SEG_ICO='<svg class="seg-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'+
+  '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/></svg>';
 const navBtn=(k,name,sig,tail)=>'<button class="nav-i'+(S.tab===k?' active':'')+(navWait(k)?' wait':'')+'" data-tab="'+k+'" aria-label="'+esc(name)+'"'+
   (navMini()?U.tipAttr({title:name}):'')+'>'+navIc(k,sig).replace('</span></span>','</span>'+navWait(k)+'</span>')+'<span class="ni-t">'+esc(name)+'</span>'+(tail||'')+'</button>';
 function renderNav(){
@@ -14983,6 +15049,14 @@ function renderNav(){
     /* точка у пункта — худший сигнал блока, тем же цветом, что в мини-навигации
        One-pager: в какой блок идти, видно с любой вкладки */
     navBtn(b.key,b.name,navSig(b.key),navDev(b.key))).join('');
+  /* 21.12 (макеты сегмента, сноски 5 и 6): пока набор — сегмента, над вкладками «Для вашего сегмента»; выключенные
+     вкладки — подсказка со ссылкой в окно настройки */
+  const nh=$('#navBlocksH'), segOn=!!D.segSet()&&D.activePreset(S)==='seg';
+  if(nh)nh.innerHTML=segOn?SEG_ICO+'Для вашего сегмента':'Блоки метрик';
+  if(nh)nh.classList.toggle('seg',segOn);
+  const off=D.BLOCKS.length-D.visibleBlocks(S).length, no=$('#navOff');
+  if(no)no.innerHTML=off?'<div class="nav-off">Ещё '+off+' '+U.plural(off,['вкладка выключена','вкладки выключены','вкладок выключено'])+
+    '.<button type="button" data-setup="met" aria-haspopup="dialog">Включить в настройке</button></div>':'';
 }
 /* свёрнутая панель: выбор пользователя (кнопка) запоминается; пока его нет — по ширине окна (уже 1280px — значки) */
 const NAV_MINI_W=1280;
@@ -15039,7 +15113,7 @@ function mountStaticMascots(){
 }
 
 /* ---------- модалка настройки ---------- */
-function openSetup(){
+function openSetup(focus){
   const diag=$('#reportTiming');
   if(diag&&ENV&&ENV.timing){
     const t=ENV.timing;
@@ -15057,6 +15131,8 @@ function openSetup(){
   asGrp();
   $('#setupOvl').classList.remove('hidden');
   utCenter();
+  /* 21.12: «Изменить набор» / «Включить в настройке» — сразу к колонке «Метрики» */
+  if(focus==='met'){const m=$('.sc-met');if(m&&m.scrollIntoView)m.scrollIntoView({block:'start'})}
 }
 /* 12.11-д, «Смотреть как пользователь» (владелец: разбирать жалобы «вижу не те цифры» — как именно настроен доступ
    логина). Блок есть только у администраторов (meta.adm: логин в списке FULL датасета). Отчёт перезапрашивается
@@ -15227,8 +15303,29 @@ function paintOpts(){
    и подсветка пресета гаснет (activePreset вернёт null на своей комбинации). */
 function metricOpts(){
   const hid=new Set(DRAFT.hiddenMetrics), cur=D.activePreset(DRAFT);
-  $('#optPreset').innerHTML=D.METRIC_PRESETS.map(p=>
+  /* 21.12 (макеты сегмента): пресет «По вашему сегменту» — блок над остальными наборами: название сегмента, как подбираем
+     (подсказка), состояние — совпадает с набором или чем отличается, «Вернуть набор сегмента» (тот же data-mpreset="seg").
+     Метрики сегмента в списке — значком. «Определили по» не показываем: признаков сегмента нет в датасете */
+  const ss=D.segSet(), sp=$('#segPick');
+  const inSeg=k=>!!ss&&ss.hidden.indexOf(k)<0;
+  if(sp){
+    const sv=ss?D.segOfViewer():null, df=ss?D.segDiff(DRAFT):null, nm=sv&&(sv.desc||D.segDesc(S));
+    sp.innerHTML=ss?'<div class="seg-pick'+(df.same?' on':'')+'">'+
+      '<div class="sp-h">'+SEG_ICO+'<span class="seg-k">Набор по вашему сегменту</span>'+
+      '<button type="button" class="sp-how"'+U.tipAttr({title:'Как подбираем метрики по сегменту',
+        text:'Сегмент определяем по юниту, где вы руководитель. Если подходит несколько — берём основной.\n'+
+          'Для каждого сегмента заранее выбраны метрики, которые чаще всего важны руководителям похожих команд.\n'+
+          'С этим набором отчёт открывается при входе. Галочки можно менять — набор сегмента возвращается одной кнопкой.'})+
+        '>Как подбираем?</button></div>'+
+      (nm?'<div class="seg-n">'+esc(nm)+'</div>':'')+
+      (df.same?'<div class="sp-st ok">✓ Сейчас показан набор вашего сегмента — '+ss.metrics+' '+U.plural(ss.metrics,['метрика','метрики','метрик'])+'</div>'
+        :'<div class="sp-st ch"><span>Набор изменён: '+[df.off?'<b>−'+df.off+'</b> '+U.plural(df.off,['метрика','метрики','метрик'])+' сегмента':'',
+          df.add?'<b>+'+df.add+'</b> '+U.plural(df.add,['своя','свои','своих']):''].filter(Boolean).join(', ')+'</span>'+
+          '<button type="button" data-mpreset="seg">Вернуть набор сегмента</button></div>')+'</div>':'';
+  }
+  $('#optPreset').innerHTML=(ss?'<span class="op-lbl">Или другой набор:</span>':'')+D.METRIC_PRESETS.filter(p=>!(ss&&p.key==='seg')).map(p=>
     '<button class="opt'+(cur===p.key?' on':'')+'" data-mpreset="'+p.key+'">'+esc(p.name)+'</button>').join('');
+  const segMk=k=>inSeg(k)?'<span class="mp-seg" role="img" aria-label="из набора сегмента">'+SEG_ICO+'</span>':'';
   $('#metricPick').innerHTML=D.BLOCKS.map(b=>{
     const items=D.metricsOfBlock(b.key).map(m=>{
       /* обязательная метрика — та же строка, но кнопка неактивна: показать её
@@ -15242,13 +15339,13 @@ function metricOpts(){
         '><span class="box"></span><span class="nm">'+esc(m.name)+'</span><span class="lk">всегда</span></button>';
       return '<button class="mp-i'+(hid.has(m.key)?'':' on')+'" data-mtoggle="'+m.key+'"'+
         U.tipAttr({title:m.name,text:U.metricText(m)})+
-        '><span class="box"></span><span class="nm">'+esc(m.name)+'</span></button>';
+        '><span class="box"></span><span class="nm">'+esc(m.name)+'</span>'+segMk(m.key)+'</button>';
     }).join('');
     /* 12.11 (итерация «настройки, One Pager, мониторинг», п. 1): у AI метрик-строк нет — галочки управляют его графиками
        (вкладка AI и One Pager): «Проникновение» и «Активные пользователи» */
     const ai=b.key==='ai'?D.AI_CHARTS.map(x=>'<button class="mp-i'+(hid.has(x[0])?'':' on')+'" data-mtoggle="'+x[0]+'"'+
       U.tipAttr({title:x[1],text:'График по неделям на вкладке «AI-инструменты» и на One-pager.'})+
-      '><span class="box"></span><span class="nm">'+esc(x[1])+'</span></button>').join(''):'';
+      '><span class="box"></span><span class="nm">'+esc(x[1])+'</span>'+segMk(x[0])+'</button>').join(''):'';
     if(!items&&!ai)return '';
     return '<div class="mpick-g"><div class="mpick-h">'+esc(b.name)+'</div>'+
       '<div class="mpick-l">'+items+ai+'</div></div>';
@@ -15647,7 +15744,7 @@ on(document,'click',e=>{
   if(t.closest('#pulseToHelp')){pulse(false);tourStart(S.tab==='onepager'?'onepager':'block');return}
 
   /* модалки и кнопки шапки */
-  if(t.closest('#btnSetup')||t.closest('[data-setup]')){openSetup();return}
+  if(t.closest('#btnSetup')||t.closest('[data-setup]')){const ds=t.closest('[data-setup]');openSetup(ds&&ds.dataset.setup);return}
   if(t.closest('#btnApply')){applySetup();return}
   if(t.closest('[data-asgo]')){viewAs($('#asQ').value);return}
   if(t.closest('[data-asoff]')){viewAs('');return}

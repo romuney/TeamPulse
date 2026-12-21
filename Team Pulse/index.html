@@ -32,8 +32,9 @@
       <button class="nav-mini-btn" id="navMini" type="button" aria-label="Свернуть панель" aria-expanded="true" aria-controls="sideNav"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16M16 10l-2 2 2 2"/></svg></button></div>
     <div id="navOne"></div>
     <div class="nav-sep"></div>
-    <div class="nav-h">Блоки метрик</div>
+    <div class="nav-h" id="navBlocksH">Блоки метрик</div>
     <div id="navBlocks"></div>
+    <div id="navOff"></div>
     <!-- Подвал навигации: дежурный огонёк. Отдельная колонка, поэтому он
          физически не может перекрыть ни метрики, ни графики. -->
     <div class="nav-foot" id="navFoot"></div>
@@ -122,6 +123,7 @@
       <section class="sc-col sc-met" aria-labelledby="scMetH">
         <div class="sc-h"><h4 id="scMetH">Метрики</h4><span>Настройте отображаемые метрики</span></div>
         <div class="fgrp last">
+          <div id="segPick"></div>
           <div class="opts tight" id="optPreset"></div>
           <div class="mpick" id="metricPick"></div>
           <div class="fhint" id="metricCount"></div>

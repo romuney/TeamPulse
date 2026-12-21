@@ -82,16 +82,27 @@ with sync_playwright() as p:
     r, a = setup_on(); assert r == ['hire', 'vac_open'], r
     # 18.12-б: юнит отчёта (по умолчанию — R) не совпадает с юнитом сегмента (A) — строка про настройку всё равно с сегментом
     assert fr.evaluate('TPDATA.REAL.pick.path("A")') != fr.evaluate('TPDATA.DEFAULT_STATE.unit')
-    expect(ch.locator('#segNote')).to_contain_text('Твой сегмент определился как Руководитель с активным наймом')
-    # выбор метрик по сегменту в настройках: пресет есть и подсвечен, «Всё» → пресет возвращает ровно набор сегмента
-    ch.locator('#btnSetup').click()
+    expect(ch.locator('#segNote .seg-n')).to_have_text('Руководитель с активным наймом')
+    # 21.12, карточка в шапке: число метрик и вкладок набора сегмента; меню — «Для вашего сегмента» и «Ещё N вкладок выключено»
+    expect(ch.locator('#segNote .seg-m')).to_have_text('Под сегмент включено 4 метрики на 4 вкладках')   # 2 обязательные + hire, vac_open; вкладки как в меню, с ревью
+    expect(ch.locator('#navBlocksH')).to_have_text('Для вашего сегмента')
+    expect(ch.locator('#navOff .nav-off')).to_contain_text('выключен')
+    # «Изменить набор» — окно настройки; набор сегмента — блоком над остальными наборами, «Определили по» нет
+    ch.locator('#segNote [data-setup="met"]').click(); expect(ch.locator('#setupOvl')).not_to_have_class('ovl hidden')
     pre = lambda: ch.locator('#optPreset [data-mpreset].on').evaluate_all('es=>es.map(e=>e.dataset.mpreset)')
-    expect(ch.locator('#optPreset [data-mpreset="seg"]')).to_have_text('По вашему сегменту')
-    assert pre() == ['seg'], pre()
+    sp = ch.locator('#segPick .seg-pick')
+    expect(sp.locator('.seg-n')).to_have_text('Руководитель с активным наймом')
+    assert 'on' in sp.get_attribute('class') and ch.locator('#optPreset [data-mpreset="seg"]').count() == 0
+    expect(sp.locator('.sp-st.ok')).to_contain_text('Сейчас показан набор вашего сегмента — 4 метрики')
+    assert 'Определили' not in sp.inner_text()
+    assert ch.locator('#metricPick [data-mtoggle="hire"] .mp-seg').count() == 1 and ch.locator('#metricPick [data-mtoggle="regret"] .mp-seg').count() == 0
     ch.locator('#optPreset [data-mpreset="all"]').click(); assert pre() == ['all'] and on() == allk()
-    ch.locator('#optPreset [data-mpreset="seg"]').click(); assert pre() == ['seg'] and on() == ['hire', 'vac_open'], (pre(), on())
-    ch.locator('#metricPick [data-mtoggle="regret"]').click(); assert pre() == [], pre()   # своя комбинация — пресет гаснет
-    ch.locator('#optPreset [data-mpreset="seg"]').click(); ch.locator('#btnApply').click(); pg.wait_for_timeout(300)
+    expect(sp.locator('.sp-st.ch')).to_contain_text('+')
+    sp.locator('[data-mpreset="seg"]').click(); assert on() == ['hire', 'vac_open'], on()
+    ch.locator('#metricPick [data-mtoggle="hire"]').click(); ch.locator('#metricPick [data-mtoggle="regret"]').click()
+    expect(sp.locator('.sp-st.ch')).to_contain_text('Набор изменён: −1 метрика сегмента, +1 своя')
+    sp.locator('[data-mpreset="seg"]').click(); expect(sp.locator('.sp-st.ok')).to_be_visible()
+    ch.locator('#btnApply').click(); pg.wait_for_timeout(300)
     assert 'turnover' not in tabs() and 'hiring' in tabs(), tabs()
     assert fr.evaluate('TPDATA.activePreset({hiddenMetrics:__pvtState.tp.S.hiddenMetrics})') == 'seg'
     seg = ch.locator('.chip.as.seg')
@@ -113,7 +124,7 @@ with sync_playwright() as p:
     assert tabs() == tabs_all, tabs()
     r, a = setup_on(); assert r == a, 'без сегмента — всё'
     expect(ch.locator('.chip.as.seg')).to_have_text('Сегмент: не определён')
-    ch.locator('#btnSetup').click(); assert ch.locator('#optPreset [data-mpreset="seg"]').count() == 0, 'без сегмента пресета нет'
+    ch.locator('#btnSetup').click(); assert ch.locator('#optPreset [data-mpreset="seg"]').count() == 0 and ch.locator('#segPick .seg-pick').count() == 0, 'без сегмента набора нет'
     ch.locator('#btnCancel, [data-close]').first.click()
     assert 'сегмент' not in ch.locator('#segNote').inner_text()
     assert 'не руководитель' in ch.locator('.chip.as.seg').get_attribute('data-tip')
@@ -131,9 +142,9 @@ with sync_playwright() as p:
     assert ch.locator('.chip.as').count() == 0
     r, a = setup_on(); assert r == a, r
     # свой сегмент администратора: пресет — его ключи, строка — его описание
-    ch.locator('#btnSetup').click(); ch.locator('#optPreset [data-mpreset="seg"]').click(); assert on() == ['regret', 'turnover_y'], on()
+    ch.locator('#btnSetup').click(); ch.locator('#segPick [data-mpreset="seg"]').click(); assert on() == ['regret', 'turnover_y'], on()
     ch.locator('#btnCancel, [data-close]').first.click()
-    expect(ch.locator('#segNote')).to_contain_text('Твой сегмент определился как Топ-руководитель')
+    expect(ch.locator('#segNote .seg-n')).to_have_text('Топ-руководитель')
 
     # 18.12-в, «AI инструменты»: вкладка — по галочкам своих графиков и по сегменту
     assert 'ai' not in tabs_admin_seg, 'у сегмента администратора нет метрик AI — вкладки нет'

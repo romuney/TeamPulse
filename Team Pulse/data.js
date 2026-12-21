@@ -676,6 +676,22 @@ function segDesc(S){
    ответ, — для чипа в шапке. meta.seg датасет считает по me() (своему логину или логину «Смотреть как»): код и описание
    как есть, юнит сегмента — путь meta.seg.u, recs — рекомендованы ли метрики (SEG: есть известные ключи). Старый ответ
    без meta.seg — null (сказать нечего) */
+/* 21.12 (владелец, макеты сегмента, вариант A): набор сегмента для шапки и окна настройки. segSet — скрытые при наборе
+   сегмента, сколько метрик (строки + графики AI) и вкладок он даёт; null — у сегмента нет известных метрик (SEG нет).
+   segDiff(S) — чем текущий набор отличается от сегмента: выключено метрик сегмента и добавлено своих (обязательные не в счёт) */
+function segSet(){
+  if(!SEG)return null;
+  const hid=hiddenForPreset('seg'), st={hiddenMetrics:hid};
+  return {hidden:hid,metrics:visibleCount(st)+aiChartsOn(st).length,tabs:visibleBlocks(st).length};
+}
+function segDiff(S){
+  const ss=segSet();if(!ss)return null;
+  const seg=new Set(ss.hidden), cur=new Set((S&&S.hiddenMetrics)||[]);
+  const keys=SHOWN.map(m=>m.key).filter(k=>!LOCKED_METRICS.has(k)).concat(AI_CHARTS.map(x=>x[0]));
+  let off=0,add=0;
+  keys.forEach(k=>{if(!seg.has(k)&&cur.has(k))off++;else if(seg.has(k)&&!cur.has(k))add++});
+  return {off,add,same:!off&&!add};
+}
 function segOfViewer(){
   const sv=REAL&&REAL.seg;
   if(!sv)return null;
@@ -3903,7 +3919,7 @@ function reviewData(lp){
   return reviewFromMix(mx,REAL.reviewVersion);
 }
 
-window.TPDATA={SEG,segDesc,segOfViewer,monWeekly,MW_N,REVIEW_SCALE,reviewData,reviewFromMix,REAL,bandN,MONTH_ABBR_GEN,MONTH_DAT,YEAR_START_EXT,WIN_FROM,WIN_TO,WIN_START,winSum,ASOF,PARTIAL,ASOF_LABEL,MATURING,matures,
+window.TPDATA={SEG,segDesc,segOfViewer,segSet,segDiff,monWeekly,MW_N,REVIEW_SCALE,reviewData,reviewFromMix,REAL,bandN,MONTH_ABBR_GEN,MONTH_DAT,YEAR_START_EXT,WIN_FROM,WIN_TO,WIN_START,winSum,ASOF,PARTIAL,ASOF_LABEL,MATURING,matures,
   SHOWN,OFF_SUBS,CLOSED_ONLY,closedOnly,lastIdx,PART_FLOW,partFlow,VERIFIED,VERIFIED_TIP,MISMATCH,MISMATCH_TIP,DIM,isStub,isDev,devStage,devPlan,DEV_PLAN,DEV_STAGES,PLAN_NOW,planCount,AUD_LABEL,kidsOf,defOf,unitsInScope,UNIT_WORDS,rowsOf,directNA,MIX_DIMS,MIX_BY_KEY,MIX_GROUPS,MIX_GROUP_COLOR,dimColor,GRADE_BY_SEN,MIX_LINKS,
   mixParts,mixCats,mixTree,bound,PICK,draftCount,mixMatrix,mixWeights,mixJoint,roundParts,roundMatrix,otherParts,
   PROF,SLICE_MAX,sliceable,sliceParse,sliceLabel,sliceShare,sliceGroups,aggregateSlice,lastValSlice,avgAge,HQ_LIGHT,HQN,hqLeaves,hqLight,HIRE_KINDS,hireKinds,monData,monKpi,monJudged,monCover,yoyMove,perSum,MPW,FLOW,SPM_FSM,MON_WEEKS,MON_MONTHS,

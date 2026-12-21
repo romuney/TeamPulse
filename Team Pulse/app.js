@@ -398,8 +398,17 @@ function renderHead(){
   const sn=$('#segNote');
   if(sn){
     const sd=D.segDesc(S), bs=$('#btnSetup'), bl=(bs&&bs.textContent.trim())||'Настрой свой дашборд';
-    sn.innerHTML=(sd?'Твой сегмент определился как <b>'+esc(sd)+'</b>. В соответствии с этим сегментом предлагаем ознакомиться с метриками. ':'')+
-      'Ты всегда можешь переключить юнит на другой тебе доступный и добавить/убрать метрики для отображения по кнопке '+
+    /* 21.12 (владелец, макеты сегмента, вариант A): сегмент — узкой карточкой: название, сколько метрик и вкладок даёт набор
+       сегмента, «Изменить набор» (окно настройки на колонке «Метрики»). Без признаков уровня / направления / размера —
+       их нет в датасете. Нет описания сегмента — прежний общий текст */
+    const ss=sd?D.segSet():null;
+    sn.classList.toggle('seg',!!sd);
+    sn.innerHTML=sd?'<div class="seg-card" role="group" aria-label="Ваш сегмент">'+SEG_ICO+
+      '<div class="seg-tx"><div class="seg-k">Ваш сегмент</div><div class="seg-n">'+esc(sd)+'</div>'+
+      '<div class="seg-m">'+(ss?'Под сегмент включено <b>'+ss.metrics+'</b> '+U.plural(ss.metrics,['метрика','метрики','метрик'])+
+        ' на <b>'+ss.tabs+'</b> '+U.plural(ss.tabs,['вкладке','вкладках','вкладках']):'Показаны все метрики')+'</div></div>'+
+      '<button type="button" class="seg-act" data-setup="met" aria-haspopup="dialog">Изменить набор</button></div>'
+      :'Ты всегда можешь переключить юнит на другой тебе доступный и добавить/убрать метрики для отображения по кнопке '+
       '<button type="button" class="rh-note-act" data-setup="1" aria-haspopup="dialog">«'+esc(bl)+'»</button>.';
   }
   const fr=$('#freshness');
@@ -452,6 +461,9 @@ const navWait=k=>{
   /*:split*/
   return '';
 };
+/* 21.12: значок сегмента (мишень) — карточка в шапке, подпись меню, блок и пометки в окне настройки */
+const SEG_ICO='<svg class="seg-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'+
+  '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/></svg>';
 const navBtn=(k,name,sig,tail)=>'<button class="nav-i'+(S.tab===k?' active':'')+(navWait(k)?' wait':'')+'" data-tab="'+k+'" aria-label="'+esc(name)+'"'+
   (navMini()?U.tipAttr({title:name}):'')+'>'+navIc(k,sig).replace('</span></span>','</span>'+navWait(k)+'</span>')+'<span class="ni-t">'+esc(name)+'</span>'+(tail||'')+'</button>';
 function renderNav(){
@@ -461,6 +473,14 @@ function renderNav(){
     /* точка у пункта — худший сигнал блока, тем же цветом, что в мини-навигации
        One-pager: в какой блок идти, видно с любой вкладки */
     navBtn(b.key,b.name,navSig(b.key),navDev(b.key))).join('');
+  /* 21.12 (макеты сегмента, сноски 5 и 6): пока набор — сегмента, над вкладками «Для вашего сегмента»; выключенные
+     вкладки — подсказка со ссылкой в окно настройки */
+  const nh=$('#navBlocksH'), segOn=!!D.segSet()&&D.activePreset(S)==='seg';
+  if(nh)nh.innerHTML=segOn?SEG_ICO+'Для вашего сегмента':'Блоки метрик';
+  if(nh)nh.classList.toggle('seg',segOn);
+  const off=D.BLOCKS.length-D.visibleBlocks(S).length, no=$('#navOff');
+  if(no)no.innerHTML=off?'<div class="nav-off">Ещё '+off+' '+U.plural(off,['вкладка выключена','вкладки выключены','вкладок выключено'])+
+    '.<button type="button" data-setup="met" aria-haspopup="dialog">Включить в настройке</button></div>':'';
 }
 /* свёрнутая панель: выбор пользователя (кнопка) запоминается; пока его нет — по ширине окна (уже 1280px — значки) */
 const NAV_MINI_W=1280;
@@ -517,7 +537,7 @@ function mountStaticMascots(){
 }
 
 /* ---------- модалка настройки ---------- */
-function openSetup(){
+function openSetup(focus){
   const diag=$('#reportTiming');
   if(diag&&ENV&&ENV.timing){
     const t=ENV.timing;
@@ -535,6 +555,8 @@ function openSetup(){
   asGrp();
   $('#setupOvl').classList.remove('hidden');
   utCenter();
+  /* 21.12: «Изменить набор» / «Включить в настройке» — сразу к колонке «Метрики» */
+  if(focus==='met'){const m=$('.sc-met');if(m&&m.scrollIntoView)m.scrollIntoView({block:'start'})}
 }
 /* 12.11-д, «Смотреть как пользователь» (владелец: разбирать жалобы «вижу не те цифры» — как именно настроен доступ
    логина). Блок есть только у администраторов (meta.adm: логин в списке FULL датасета). Отчёт перезапрашивается
@@ -705,8 +727,29 @@ function paintOpts(){
    и подсветка пресета гаснет (activePreset вернёт null на своей комбинации). */
 function metricOpts(){
   const hid=new Set(DRAFT.hiddenMetrics), cur=D.activePreset(DRAFT);
-  $('#optPreset').innerHTML=D.METRIC_PRESETS.map(p=>
+  /* 21.12 (макеты сегмента): пресет «По вашему сегменту» — блок над остальными наборами: название сегмента, как подбираем
+     (подсказка), состояние — совпадает с набором или чем отличается, «Вернуть набор сегмента» (тот же data-mpreset="seg").
+     Метрики сегмента в списке — значком. «Определили по» не показываем: признаков сегмента нет в датасете */
+  const ss=D.segSet(), sp=$('#segPick');
+  const inSeg=k=>!!ss&&ss.hidden.indexOf(k)<0;
+  if(sp){
+    const sv=ss?D.segOfViewer():null, df=ss?D.segDiff(DRAFT):null, nm=sv&&(sv.desc||D.segDesc(S));
+    sp.innerHTML=ss?'<div class="seg-pick'+(df.same?' on':'')+'">'+
+      '<div class="sp-h">'+SEG_ICO+'<span class="seg-k">Набор по вашему сегменту</span>'+
+      '<button type="button" class="sp-how"'+U.tipAttr({title:'Как подбираем метрики по сегменту',
+        text:'Сегмент определяем по юниту, где вы руководитель. Если подходит несколько — берём основной.\n'+
+          'Для каждого сегмента заранее выбраны метрики, которые чаще всего важны руководителям похожих команд.\n'+
+          'С этим набором отчёт открывается при входе. Галочки можно менять — набор сегмента возвращается одной кнопкой.'})+
+        '>Как подбираем?</button></div>'+
+      (nm?'<div class="seg-n">'+esc(nm)+'</div>':'')+
+      (df.same?'<div class="sp-st ok">✓ Сейчас показан набор вашего сегмента — '+ss.metrics+' '+U.plural(ss.metrics,['метрика','метрики','метрик'])+'</div>'
+        :'<div class="sp-st ch"><span>Набор изменён: '+[df.off?'<b>−'+df.off+'</b> '+U.plural(df.off,['метрика','метрики','метрик'])+' сегмента':'',
+          df.add?'<b>+'+df.add+'</b> '+U.plural(df.add,['своя','свои','своих']):''].filter(Boolean).join(', ')+'</span>'+
+          '<button type="button" data-mpreset="seg">Вернуть набор сегмента</button></div>')+'</div>':'';
+  }
+  $('#optPreset').innerHTML=(ss?'<span class="op-lbl">Или другой набор:</span>':'')+D.METRIC_PRESETS.filter(p=>!(ss&&p.key==='seg')).map(p=>
     '<button class="opt'+(cur===p.key?' on':'')+'" data-mpreset="'+p.key+'">'+esc(p.name)+'</button>').join('');
+  const segMk=k=>inSeg(k)?'<span class="mp-seg" role="img" aria-label="из набора сегмента">'+SEG_ICO+'</span>':'';
   $('#metricPick').innerHTML=D.BLOCKS.map(b=>{
     const items=D.metricsOfBlock(b.key).map(m=>{
       /* обязательная метрика — та же строка, но кнопка неактивна: показать её
@@ -720,13 +763,13 @@ function metricOpts(){
         '><span class="box"></span><span class="nm">'+esc(m.name)+'</span><span class="lk">всегда</span></button>';
       return '<button class="mp-i'+(hid.has(m.key)?'':' on')+'" data-mtoggle="'+m.key+'"'+
         U.tipAttr({title:m.name,text:U.metricText(m)})+
-        '><span class="box"></span><span class="nm">'+esc(m.name)+'</span></button>';
+        '><span class="box"></span><span class="nm">'+esc(m.name)+'</span>'+segMk(m.key)+'</button>';
     }).join('');
     /* 12.11 (итерация «настройки, One Pager, мониторинг», п. 1): у AI метрик-строк нет — галочки управляют его графиками
        (вкладка AI и One Pager): «Проникновение» и «Активные пользователи» */
     const ai=b.key==='ai'?D.AI_CHARTS.map(x=>'<button class="mp-i'+(hid.has(x[0])?'':' on')+'" data-mtoggle="'+x[0]+'"'+
       U.tipAttr({title:x[1],text:'График по неделям на вкладке «AI-инструменты» и на One-pager.'})+
-      '><span class="box"></span><span class="nm">'+esc(x[1])+'</span></button>').join(''):'';
+      '><span class="box"></span><span class="nm">'+esc(x[1])+'</span>'+segMk(x[0])+'</button>').join(''):'';
     if(!items&&!ai)return '';
     return '<div class="mpick-g"><div class="mpick-h">'+esc(b.name)+'</div>'+
       '<div class="mpick-l">'+items+ai+'</div></div>';
@@ -1125,7 +1168,7 @@ on(document,'click',e=>{
   if(t.closest('#pulseToHelp')){pulse(false);tourStart(S.tab==='onepager'?'onepager':'block');return}
 
   /* модалки и кнопки шапки */
-  if(t.closest('#btnSetup')||t.closest('[data-setup]')){openSetup();return}
+  if(t.closest('#btnSetup')||t.closest('[data-setup]')){const ds=t.closest('[data-setup]');openSetup(ds&&ds.dataset.setup);return}
   if(t.closest('#btnApply')){applySetup();return}
   if(t.closest('[data-asgo]')){viewAs($('#asQ').value);return}
   if(t.closest('[data-asoff]')){viewAs('');return}
