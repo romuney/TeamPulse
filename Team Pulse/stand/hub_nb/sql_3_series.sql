@@ -27,7 +27,7 @@ from teampulse_hub_node n
 left join (select prk, count(*) as kids from teampulse_hub_node where prk <> '' group by prk) k on k.prk = n.rk
 left join teampulse_hub_head h on h.unit_rk = n.rk
 left join (select management_unit_rk, report_month, segment, segment_desc, segment_desc_full, metric_rationale,
-                  suggested_metrics
+                 suggested_metrics
            from unit_head_segmentation) seg
       on seg.management_unit_rk::text = n.rk  -- 07.12: ключ юнита источника — к тексту, как mng_unit_rk::text в других параграфах
      and seg.report_month = (select lm from teampulse_hub_cal)
