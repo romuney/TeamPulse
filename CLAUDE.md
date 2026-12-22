@@ -7,3 +7,4 @@
 - Общий гайд по бордам Proteus — romuney/TeamPulse (main), папка
   proteus-playbook/: SKILL.md — вход.
 - Командные инструкции для агентов (выжимка гайда + дизайн-система) — `agent-instructions/`: README.md — вход.
+- Коммит и push из сессии агента (настройка, порядок, ошибки) — `git-push-automation.md` в корне.
