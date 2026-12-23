@@ -5,6 +5,8 @@ import os
 
 BASE = 'http://127.0.0.1:8767/'
 TABS = ['onepager', 'structure', 'movement', 'turnover', 'hiring', 'tgrowth', 'monitor', 'office', 'ai', 'review']
+# 23.12 (owner): weekly monitoring is ported — the «Неделя» model on Monitor (rows «mw» arrive with aux)
+WEEKLY = 'JSON.stringify(window.TPDATA.monWeekly(window.TPDATA.reportLeaves(window.__pvtState.tp.S)))'
 
 
 def main():
@@ -31,14 +33,13 @@ def main():
             f.locator('.nav-i[data-tab="'+tab+'"]').click()
 
         def compare(a, c):
-            # Only obsolete availability copy differs (and .mon-per-sw — the weekly
-            # switch exists only in the single delivery since 10.12).
             # Only obsolete availability copy differs. Keep every metric,
-            # chart label, table cell and conclusion in the comparison.
+            # chart label, table cell and conclusion in the comparison. The weekly
+            # «Месяц | Неделя» switch is ported here (23.12) and stays in the comparison.
             def content(f):
                 return f.locator('#view').evaluate('''e => {
                   const n=e.cloneNode(true);
-                  n.querySelectorAll('.dev-note,.dev-tag,.in-chip.dev,.st-dev,.mon-per-sw').forEach(x=>x.remove());
+                  n.querySelectorAll('.dev-note,.dev-tag,.in-chip.dev,.st-dev').forEach(x=>x.remove());
                   n.querySelectorAll('.op-stp').forEach(x=>{
                     if(/^(Метрика в разработке|Данные показателя не получены)/.test(x.textContent))x.remove();
                   });
@@ -70,7 +71,8 @@ def main():
         single, sf = open_page('single=1')
         compare(f, sf)
         print('PASS: partial charts, stable root, unrelated flow, all tabs/subtabs match ordinary chart', flush=True)
-        # 10.12: annual review is moved here; weekly monitoring and leader segments are not.
+        # 10.12: annual review is moved here. 23.12 (owner): weekly monitoring is moved here too;
+        # leader segments stay in the single delivery.
         go(f, 'review')
         assert f.evaluate('window.TPDATA.reviewData(window.TPDATA.reportLeaves(window.__pvtState.tp.S)).state') == 'ready'
         assert f.locator('#view .review-screen').count() == 1 and 'Eligible' in f.locator('#view').inner_text()
@@ -81,10 +83,49 @@ def main():
         assert cols == [[4, 9, True], [5, 10, False]], cols
         go(f, 'monitor')
         go(sf, 'monitor')
-        assert f.locator('[data-monper]').count() == 0, 'no «Месяц | Неделя» switch in the split delivery'
-        assert sf.locator('[data-monper]').count() == 2, 'the single delivery keeps it (stripped from parity text only)'
+        assert f.locator('[data-monper]').count() == 2, '«Месяц | Неделя» switch in the split delivery'
+        assert sf.locator('[data-monper]').count() == 2, 'the single delivery keeps it'
+        for fr in (f, sf):
+            fr.locator('[data-monper="w"]').click()
+        assert 'Неделя к неделе не сравнивается' in f.locator('#view').inner_text(), 'weekly mode is shown'
+        weekly = f.evaluate(WEEKLY)
+        assert weekly and weekly != 'null', 'weekly model is built from the «mw» rows of aux'
+        assert weekly == sf.evaluate(WEEKLY), 'weekly model matches the ordinary chart'
+        assert f.locator('[data-monper="w"]').get_attribute('aria-pressed') == 'true'
+        for fr in (f, sf):
+            fr.locator('[data-monper="m"]').click()
+        assert f.locator('[data-monper="m"]').get_attribute('aria-pressed') == 'true', 'back to months'
         assert not f.evaluate('window.TPDATA.SEG'), 'no leader-segment preset in the split delivery'
-        print('PASS: review tab with data; no weekly switch, no segment preset', flush=True)
+        print('PASS: review tab with data; weekly switch and «Неделя» match the ordinary chart; no segment preset', flush=True)
+
+        # 23.12: weekly rows «mw» ride in aux. Until aux lands, Monitor stays in the preview state and has no
+        # «Месяц | Неделя» switch at all — weeks cannot be switched on without their data; the switch comes with them.
+        wp, wf = open_page('delay=people:800,flow:1200,aux:6000')
+        go(wf, 'monitor')
+        wf.wait_for_function('window.TP_PARTS.have.people')
+        assert not wf.evaluate('window.TP_PARTS.have.aux'), 'fixture must exercise aux pending'
+        assert wf.locator('.tp-core-preview,.part-wait').count() >= 1, 'preview until aux'
+        assert wf.locator('[data-monper]').count() == 0, 'no weekly switch before its data (aux) arrives'
+        wf.wait_for_function('window.TP_PARTS.have.aux && !window.__pvtState.tp.pending')
+        wf.wait_for_selector('[data-monper="w"]').click()
+        view = wf.locator('#view').inner_text()
+        assert 'Неделя к неделе не сравнивается' in view and 'Нет недельных данных' not in view, view[:300]
+        # The choice survives a new unit: while its parts are in flight the tab is a preview again (no weekly
+        # numbers, no switch), then the weekly screen of the new unit returns with «Неделя» still on.
+        wp.evaluate('DELAY.core=300;DELAY.people=1500;DELAY.flow=2500;DELAY.aux=3500')
+        wf.locator('#btnSetup').click()
+        wf.locator('[data-upick="T/A"]').click()
+        wf.locator('#btnApply').click()
+        wf.wait_for_function('window.TP_REAL.req[0]==="A" && !document.querySelector(".tp-busy")')
+        assert not wf.evaluate('window.TP_PARTS.have.aux'), 'aux of the new unit must still be pending'
+        assert wf.evaluate('window.__pvtState.tp.S.monPer') == 'w', 'weekly choice kept while parts are in flight'
+        assert wf.locator('[data-monper]').count() == 0, 'no weekly numbers before aux of the new unit'
+        wf.wait_for_function('["people","flow","aux"].every(k=>window.TP_PARTS.have[k]) && !window.__pvtState.tp.pending')
+        assert wf.locator('[data-monper="w"]').get_attribute('aria-pressed') == 'true', 'still «Неделя» for the new unit'
+        assert 'Неделя к неделе не сравнивается' in wf.locator('#view').inner_text()
+        assert not errors, json.dumps(errors, ensure_ascii=False)
+        print('PASS: no weekly switch before aux; «Неделя» after aux; the choice survives a new unit without zeros; no browser errors', flush=True)
+        wp.close()
 
         # Applying a new unit on Monitor: core alone must not reset the old view;
         # core+people unlock it before flow/aux arrive.

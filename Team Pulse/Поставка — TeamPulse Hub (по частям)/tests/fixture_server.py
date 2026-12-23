@@ -4,6 +4,7 @@ No corporate data, SQL or service access. Run: python tests/fixture_server.py.
 import ast
 import json
 import re
+from datetime import date, timedelta
 from pathlib import Path
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
@@ -26,6 +27,24 @@ def row(role, **values):
     return dict(role=role, id=values.pop('id', ''), pid=values.pop('pid', ''),
                 lvl=values.pop('lvl', 0), kids=values.pop('kids', 0), nm=values.pop('nm', ''),
                 j=values.pop('j', ''), ms=values.pop('ms', ''), mx=values.pop('mx', ''), **values)
+
+
+LINE, TAB = chr(10), chr(9)
+
+
+def weekly(n, chunks):
+    """23.12: weekly monitoring rows «mw» for the aux part (in the ordinary chart they are part of the same response).
+    16 source weeks ending with the week of the data date (2026-11-10 is a Tuesday, so the last week is open); linear
+    in n, so the company is exactly A + B:
+    «ГГГГ-ММ-ДД|люди,Σчасов,n часов,Σдолей звонков,n долей,переработка,норма,недоработка,не размечено»"""
+    monday = date(2026, 11, 9)
+    rows = ''.join(
+        LINE + 'mw' + TAB + (monday - timedelta(days=7 * i)).isoformat() + '|' +
+        ','.join(str(round(v, 3)) for v in (n, 7.5 * n, n, .2 * n, n, .1 * n, .7 * n, .1 * n, .1 * n)) + TAB + '1'
+        for i in range(15, -1, -1))
+    out = dict(chunks)
+    out['aux'] = out.get('aux', '') + rows
+    return out
 
 
 def dataset(part, mask, stale=False, rich=False, zero=False):
@@ -88,7 +107,7 @@ def dataset(part, mask, stale=False, rich=False, zero=False):
                              f'\nauc\t\t{n*8}\nauk\tНаписание кода\t{n*8}'
                              f'\nash\tp|HQ\t{n}\nasu\tp|HQ\t{n*.6}'
                              '\naih\t\t2\naiu\t\t1\nait\tCopilot\t1\naif\t2\t1')
-        return '\n'.join(chunks.values()) if part == 'all' else chunks.get(part, '')
+        return '\n'.join(weekly(n, chunks).values()) if part == 'all' else weekly(n, chunks).get(part, '')
     rows = [row('part', id=part, j=json.dumps(echo))] if part != 'all' else []
     if part in ['core', 'all']:
         rows.append(row('meta', j=json.dumps(meta)))

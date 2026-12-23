@@ -12,12 +12,12 @@ BASE = os.environ.get('TP_BASE', 'http://127.0.0.1:8767/')
 TABS = ['onepager', 'structure', 'movement', 'turnover', 'hiring',
         'tgrowth', 'monitor', 'office', 'ai', 'review']
 
-# 10.12: .mon-per-sw (weekly «Месяц | Неделя» switch) exists only in the single delivery.
+# 23.12 (owner): the weekly «Месяц | Неделя» switch is ported to the split delivery and stays in the comparison.
 # Only the obsolete availability presentation is intentionally different. No
 # numeric cells, SVG labels, conclusions, chart geometry or headings are removed.
 CONTENT = """() => {
   const el=document.querySelector('#view').cloneNode(true);
-  el.querySelectorAll('.nav-dev,.dev-tag,.dev-note,.st-dev,.in-chip.dev,.mon-per-sw').forEach(n=>n.remove());
+  el.querySelectorAll('.nav-dev,.dev-tag,.dev-note,.st-dev,.in-chip.dev').forEach(n=>n.remove());
   return el.textContent.replace(/\\s+/g,' ').trim();
 }"""
 MODEL = """() => {
@@ -35,6 +35,10 @@ ROW_FACTS = """() => [...document.querySelectorAll('#view .mrow[data-metric]')].
   pending:r.classList.contains('tp-op-pending'),
   facts:[...r.querySelectorAll('.m-val,.col-num')].map(n=>n.textContent.replace(/\\s+/g,' ').trim())
 }))"""
+
+
+# 23.12 (owner): weekly monitoring is ported — «Неделя» on Monitor; weekly rows «mw» arrive with aux
+WEEKLY = "() => JSON.stringify(window.TPDATA.monWeekly(window.TPDATA.reportLeaves(window.__pvtState.tp.S)))"
 
 
 def compare_equal(actual, expected, label):
@@ -84,6 +88,17 @@ def main():
                     for frame in [split, ordinary]:
                         frame.locator('[data-subtab="'+sub+'"]').first.click()
                     compare_equal(split.evaluate(CONTENT), ordinary.evaluate(CONTENT), label + ' ' + tab + '/' + sub)
+                    count += 1
+                if tab == 'monitor':
+                    # 23.12 (owner): weekly monitoring is ported — «Неделя» must match the ordinary chart
+                    assert split.locator('[data-monper]').count() == 2, label + ': no «Месяц | Неделя» switch in the split delivery'
+                    for frame in [split, ordinary]:
+                        go(frame, 'monitor')   # default sub tab is «Рабочая активность» — the switch lives in its panel header
+                        frame.locator('[data-monper="w"]').click()
+                    compare_equal(split.evaluate(WEEKLY), ordinary.evaluate(WEEKLY), label + ' monitor weekly model')
+                    compare_equal(split.evaluate(CONTENT), ordinary.evaluate(CONTENT), label + ' monitor/weekly')
+                    for frame in [split, ordinary]:
+                        frame.locator('[data-monper="m"]').click()
                     count += 1
             print('PASS:', label, 'model, readiness and', count, 'subtabs match ordinary delivery', flush=True)
 

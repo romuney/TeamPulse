@@ -1,6 +1,6 @@
 {#- TeamPulse Hub, дашборд «по частям». ЧАСТЬ core — загрузчик 1: meta, ряды узлов ответа, строка HQ — первый экран.
     Собрано build-sql.py (папка поставки «по частям») из датасета единой поставки (файл 2): тот же текст без
-    недельного мониторинга (ветка mw) и сегмента руководителя (meta.seg); часть задаёт строка {% set PART = 'core' %}.
+    сегмента руководителя (meta.seg); недельный мониторинг (ветка mw) читает только часть aux; часть задаёт строка {% set PART = 'core' %}.
     Руками не править: правка — в файле 2, затем скрипт. Описание строк и колонок ответа — в шапке файла 2.
     Колонки: role, id, pid, lvl, nm, kids, j, ms, mx. Первая строка части — role = 'part'. -#}
 {#- Строковый литерал ClickHouse: сначала слэш → \\, затем кавычка → '' (не \': лексер
@@ -724,6 +724,28 @@ WITH
         GROUP BY u8, w8
       )
       WHERE a8[2] > 0
+      {% endif %}
+      {% if P_AUX %}{{ ua(U1) }}
+      {#- 26.11: мониторинг по неделям (teampulse_hub_series_week, параграф «hub · 3в») — у каждого узла ответа последние
+          16 недель источника (105 дней от последней недели; последняя может быть неполной — чарт сверяет её воскресенье
+          с датой данных): «ГГГГ-ММ-ДД|люди,Σчасов,n часов,Σдолей звонков,n долей,переработка,норма,недоработка,не размечено».
+          Суммы по срезам — под фильтрами отчёта (cond): часы и доля — суммы средних по людям и число людей, делит чарт.
+          Таблицу создаёт ноутбук с 26.11: без неё датасет падает, как без aiw (сначала ноутбук, потом датасет). Узел без
+          недель в ответе — недельный режим показывает «нет данных», не нули #}
+      /*mw<*/SELECT u7 AS u3, 'mw' AS k3, concat(toString(w7), '|', arrayStringConcat(arrayMap(x -> toString(round(x, 3)), a7), ',')) AS v3,
+             toFloat64(1) AS n4
+      FROM
+      (
+        SELECT ifNull(node_rk, '') AS u7, toDate(assumeNotNull(report_week)) AS w7,
+               [sum(toFloat64(ifNull(hc_cnt, 0))), sum(toFloat64(ifNull(wt_sum, 0))), sum(toFloat64(ifNull(wt_n, 0))),
+                sum(toFloat64(ifNull(tk_sum, 0))), sum(toFloat64(ifNull(tk_n, 0))), sum(toFloat64(ifNull(over_cnt, 0))),
+                sum(toFloat64(ifNull(norm_cnt, 0))), sum(toFloat64(ifNull(under_cnt, 0))), sum(toFloat64(ifNull(grey_cnt, 0)))] AS a7
+        FROM prod_proteus.teampulse_hub_series_week
+        WHERE node_rk IN {{ PK }} AND {{ cond() }}
+          AND report_week >= (SELECT addDays(max(report_week), -105) FROM prod_proteus.teampulse_hub_series_week)
+        GROUP BY u7, w7
+      )
+      WHERE a7[1] > 0/*>mw*/
       {% endif %}
       {% if P_AUX %}{{ ua(U1) }}
       {#- поставка 106: «Кто пользуется?» и «Как пользуется?» — разрезы последней полной недели (teampulse_hub_aix ноутбука:
