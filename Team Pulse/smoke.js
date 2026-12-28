@@ -289,6 +289,43 @@ checks.push(['минус во всех дельтах типографский, 
     /последние 16 недель/.test(moW)&&/Неделя к неделе не сравнивается/.test(moW)&&/за неделю/.test(moW)&&/Неделя \d\d\.\d\d–\d\d\.\d\d: недоработка/.test(moW)&&
     /Состав по категориям, чел/.test(moW)&&!/MoM|месяцем раньше|в последнем месяце данных|за последний месяц/.test(moW.replace(/data-tip="[^"]*"/g,''))&&
     !/Неделя к неделе|последние 16 недель/.test(moM)]);
+  /* 28.12.2026 (`В работу/правки.md`): под карточками «Состава по категориям» — пометка о различии с мастер-отчётом: здесь
+     численность на конец месяца / недели, в мастер-отчёте — динамика по персоналу, не на конец периода и по другой логике,
+     значения могут отличаться. По одной в каждом представлении, без данных блока её нет */
+  const DIF=/<div class="tbl-note mon-diff">(<b>[^<]*<\/b>)?([^<]*)<\/div>/,
+    dN=h=>(h.match(/class="tbl-note mon-diff"/g)||[]).length,
+    dT=h=>{const m=h.match(DIF);return m?(m[1]||'').replace(/<\/?b>/g,'')+m[2]:''},
+    /* три смысла — каждый отдельной строкой: текст без любого из них — не тот текст */
+    dTxt=t=>/^Численность здесь — на конец (месяца|недели)\. /.test(t)&&
+      /В мастер-отчёте вместо неё — динамика по персоналу: она считается не на конец периода, а по другой логике\./.test(t)&&
+      /Поэтому значения здесь и в мастер-отчёте могут отличаться\.$/.test(t),
+    dPlain=h=>{const m=h.match(DIF);return !!m&&/^<div class="tbl-note mon-diff">[^<]*<\/div>$/.test(m[0])},
+    /* под четвёртой карточкой, последний элемент блока .mon-kpi, сразу за ним — графики; подпись блока и карточки — до неё */
+    dPos=h=>{const i=h.indexOf('<div class="tbl-note mon-diff">');if(i<0)return false;
+      const k=h.lastIndexOf('<div class="mon-kpi">',i), c=h.lastIndexOf('<div class="bt-cap mon-cat-cap">',i), s=h.lastIndexOf('<div class="shcards c4">',i);
+      return k>=0&&k<c&&c<s&&(h.slice(s,i).match(/class="shc"/g)||[]).length===4&&h.slice(s,i).indexOf('tbl-note')<0&&
+        /^<\/div><div class="sm-grid">/.test(h.slice(i).replace(DIF,''))};
+  const dM=dT(moM), dW=dT(moW);
+  checks.push(['28.12: мониторинг — пометка о различии с мастер-отчётом: по одной в «Месяце» и «Неделе»; численность здесь — на конец месяца / недели, в мастер-отчёте динамика по персоналу — не на конец периода и по другой логике, значения могут отличаться',
+    dN(moM)===1&&dN(moW)===1&&dTxt(dM)&&dTxt(dW)&&/на конец месяца\./.test(dM)&&!/недел/.test(dM)&&
+    /на конец недели\./.test(dW)&&!/месяц/i.test(dW)]);
+  checks.push(['28.12: пометка — под четвёртой карточкой «Состава по категориям», последняя в блоке, перед графиками; во всём отчёте одна',
+    dPos(moM)&&dPos(moW)&&dN(allHtml)===1&&dN(A.go('onepager',null))===0]);
+  /* пояснение, которое нужно прочесть: обычный текст (без жирного и вложенных элементов — второй план отличается цветом и кеглем),
+     цвет второго плана — правило в стилях (вычисленный цвет проверяет mon_note_browser.py) */
+  checks.push(['28.12: пометка — обычный текст без жирного; в стилях у неё цвет второго плана (--ink2), не светло-серая сноска',
+    dPlain(moM)&&dPlain(moW)&&/\.tbl-note\.mon-diff\{color:var\(--ink2\)\}/.test(fs.readFileSync(path.join(dir,'styles.css'),'utf8'))]);
+  /* данных нет вовсе (пустая выборка) — пустое состояние; данные есть, но людей нет (все категории — нули) — блок говорит
+     «нет данных мониторинга»; в обоих случаях пометки нет */
+  const z={label:'—',full:'—',cl:true,hc:0,normal:0,under:0,over:0,grey:0}, od=D.monData, ow=D.monWeekly;
+  const noM=SC.blocks.monitor.view({sub:'activity',S:{monPer:'m'},lp:[]}), noW=SC.blocks.monitor.view({sub:'activity',S:{monPer:'w'},lp:[]});
+  D.monData=()=>({monthly:true,months:[z]});D.monWeekly=()=>({weekly:true,months:[z],weeks:[z]});
+  const zeroM=SC.blocks.monitor.view({sub:'activity',S:{monPer:'m'},lp:rl}), zeroW=SC.blocks.monitor.view({sub:'activity',S:{monPer:'w'},lp:rl});
+  D.monData=od;D.monWeekly=ow;
+  checks.push(['28.12: без данных мониторинга блока нет — пометки тоже нет («Месяц» и «Неделя»: данных нет вовсе и данные есть, но людей нет)',
+    dN(noM)===0&&dN(noW)===0&&/Нет данных мониторинга/.test(noM)&&/Нет недельных данных/.test(noW)&&
+    dN(zeroM)===0&&dN(zeroW)===0&&/нет данных мониторинга за последний месяц/.test(zeroM)&&/нет данных мониторинга за последнюю неделю/.test(zeroW)&&
+    D.monData===od&&D.monWeekly===ow]);
   checks.push(['подпись месяца берётся из одного места, а не пишется руками',
     D.CMP.momShort==='к '+'маю'&&D.CMP.momFull==='к маю 2026'&&D.CMP.yoy==='к июню 2025']);
   /* 27.10-в, п. 1: шапки — MoM и YoY, месяцы сравнения — в их подсказках */
@@ -2089,22 +2126,50 @@ checks.push(['третьей палитры нет: в экранах ни од�
     css.includes('.tr-sh{position:fixed;')&&css.includes('.tr-ring{position:fixed;')]);
 }
 
-/* 21.12, владелец: описания сегмента (sd2 / mr датасета) — ⓘ у названия в карточке шапки (подсказка) и две строки
-   в блоке набора окна настройки. В макете сегмента нет — значка и строк быть не может; новый элемент (ⓘ) — свой шаг
-   в туре (TR-20), он же пропускается сам, когда цели нет; подсказка — общим конструктором, не title= */
+/* 22.12, правки.md (п. 1 и п. 2; макет «Сегмент руководителя», вариант A, стр. 3): подсказка «Ты всегда можешь переключить
+   юнит…» под заголовком снята; в карточке «Ваш сегмент» ⓘ у названия (21.12) заменён описанием сегмента строкой (mr) и кнопкой
+   «Почему так?» (sd2) с панелью под кнопкой. Модель (синтетика data.js) — без сегмента: строка шапки пустая; остальное — по
+   исходнику; поведение — proteus/tests/seg_note_browser.py */
 {
-  const app=fs.readFileSync(path.join(dir,'app.js'),'utf8'), data=fs.readFileSync(path.join(dir,'data.js'),'utf8');
-  const note=A.segNote(), tour=A.tour(), tx=D.segTexts(), i=tour.indexOf('#segNote .seg-info');
-  const fn=app.slice(app.indexOf('function segInfo(){'),app.indexOf('function segPickTx(){'));
-  checks.push(['21.12: описания сегмента — без сегмента ⓘ в шапке нет, помощник отдаёт два пустых текста',
-    !/seg-info/.test(note)&&!/seg-card/.test(note)&&typeof tx==='object'&&Object.keys(tx).sort().join()==='about,why'&&!tx.about&&!tx.why]);
-  checks.push(['21.12: в туре есть шаг «О сегменте» (ⓘ у названия сегмента) — после «Фильтры и сравнение»',
-    i>0&&tour[i-1]==='#chips'&&/aria-label="О сегменте и почему вы в нём">i<\/span>/.test(fn)]);
-  checks.push(['21.12: подсказка ⓘ — общим конструктором (U.tipAttr), без title=; подписи к текстам одни для шапки и окна',
-    /U\.tipAttr\(\{title:'Ваш сегмент',text\}\)/.test(fn)&&!/title="/.test(fn)&&
-    /const SEG_TX=\{about:\['О сегменте','О сегменте\.'\],why:\['Почему вы в нём','Почему вы в нём\.'\]\};/.test(data)]);
+  const app=fs.readFileSync(path.join(dir,'app.js'),'utf8'), note=A.segNote(), tour=A.tour(), tx=D.segTexts(), i=tour.indexOf('#segNote [data-segwhy]');
+  const between=(a,b)=>{const s=app.indexOf(a),e=app.indexOf(b,s);return s<0||e<0?'':app.slice(s,e)};
+  const card=between('function segCard(','function segWhyPop('), pop=between('function segWhyPop(','let segWhy=false;'),
+    show=between('function segWhyShow(','function segPickTx(){'),
+    has=(s,a)=>!!s&&a.every(x=>s.includes(x)), order=(s,a)=>{let p=-1;return !!s&&a.every(x=>{const k=s.indexOf(x);return k>p&&(p=k,true)})};
+  checks.push(['22.12: без сегмента четвёртая строка шапки пустая — ни карточки, ни общего текста про настройку; помощник отдаёт два пустых текста',
+    note===''&&typeof tx==='object'&&Object.keys(tx).sort().join()==='about,why'&&!tx.about&&!tx.why]);
+  checks.push(['22.12: подсказка «Ты всегда можешь переключить юнит…» и её кнопка-ссылка сняты — в шапке и в стилях; ⓘ у названия сегмента нет',
+    !/Ты всегда можешь переключить юнит на другой/.test(app)&&!/rh-note-act/.test(app)&&!/\.rh-note-act[.{:,]/.test(css)&&
+    !/seg-info|function segInfo\(/.test(app+css)]);
+  checks.push(['22.12: карточка «Ваш сегмент» по стр. 3 макета — под названием описание сегмента (mr) строкой, справа строка про метрики и под ней кнопки; тексты — через esc()',
+    has(card,[`<div class="seg-n"><span class="seg-nm">'+esc(sd)+'</span></div>'`,`(tx.about?'<div class="seg-d">'+esc(tx.about)+'</div>':'')`,
+      `'<div class="seg-r"><div class="seg-m">'+(ss?'Под сегмент включено <b>'`,
+      `'<div class="seg-btns"><button type="button" class="seg-act" data-setup="met" aria-haspopup="dialog">Изменить набор</button>'`])&&
+    order(card,['class="seg-n"','class="seg-d"','class="seg-r"','class="seg-m"','class="seg-btns"','Изменить набор'])&&
+    /\.seg-card\{position:relative;display:flex;flex-wrap:wrap;align-items:center;/.test(css)]);
+  checks.push(['22.12: начертание карточки — подпись капсом и жирным, название жирным (правила .seg-k / .seg-n общие с блоком набора окна настройки и на месте)',
+    /\.seg-k\{font-size:var\(--fs-micro\);font-weight:var\(--fw-bold\);letter-spacing:\.06em;text-transform:uppercase;color:var\(--act\)\}/.test(css)&&
+    /\.seg-n\{font-size:var\(--fs-lead\);font-weight:var\(--fw-bold\);color:var\(--ink\);line-height:1\.3\}/.test(css)&&
+    /\.seg-card\.seg-k\{font-size:11px;line-height:14px;letter-spacing:\.03em\}/.test(css)&&/\.seg-card\.seg-n\{font-size:17px;line-height:22px;margin-top:2px\}/.test(css)]);
+  checks.push(['22.12: кнопка «Почему так?» — только при тексте sd2, с aria-expanded; панель — только раскрытая; ни подсказки по наведению, ни title=',
+    has(card,[`(tx.why?'<button type="button" class="seg-act why" data-segwhy="1" aria-expanded="'+(segWhy?'true':'false')+'"`,
+      `'>Почему так?</button>':'')`,`(tx.why&&segWhy?segWhyPop(tx.why):'')`])&&!/data-tip|title="/.test(card+pop)]);
+  checks.push(['22.12: панель «Почему так?» — заголовок и текст sd2 целиком через esc(); закрывают повторный клик, клик мимо и Esc; фокус при открытии — в панель, при закрытии — на кнопку',
+    has(pop,[`'<div class="seg-pop" id="segWhy" role="region" aria-labelledby="segWhyH" tabindex="-1">'`,
+      `<div class="seg-ph" id="segWhyH">Почему так?</div><div class="seg-px">'+esc(why)+'</div>`])&&has(show,[`if(p)tidyText(p);`])&&
+    /if\(segWhy&&!t\.closest\('#segNote \.seg-pop'\)&&!t\.closest\('\[data-segwhy\]'\)\)segWhyShow\(false\);\s*if\(t\.closest\('\[data-segwhy\]'\)\)\{segWhyShow\(!segWhy,true\);return\}/.test(app)&&
+    /if\(!ovl&&segWhy\)\{segWhyShow\(false,true\);return\}/.test(app)&&
+    /if\(focus&&p&&p\.focus\)p\.focus\(\);\s*\}else if\(focus&&b\.focus\)b\.focus\(\);/.test(show)&&
+    (app.match(/segWhyShow\(/g)||[]).length===4]);               /* определение и ровно три вызова: клик мимо, клик по кнопке, Esc */
+  checks.push(['22.12: панель на узком экране — в потоке, на всю ширину карточки; в печати — так же',
+    /@media\(max-width:780px\)\{\.seg-pop\{position:static;flex:00100%;width:auto;margin-top:2px\}\}/.test(css)&&
+    /@mediaprint\{\.seg-pop\{position:static;flex:00100%;width:auto;box-shadow:none\}\}/.test(css)]);
+  checks.push(['22.12: в туре шаг «Почему так?» (кнопка в карточке сегмента) — после «Фильтры и сравнение»; цели нет — шаг пропускается сам',
+    i>0&&tour[i-1]==='#chips'&&/add\(\{sel:'#segNote \[data-segwhy\]',lock:true,title:'Почему так\?',/.test(app)]);
+  checks.push(['22.12: окно настройки не менялось — два текста строками в блоке набора (segPickTx), подписи к ним одни',
+    has(between('function segPickTx(','function segTxKeys('),[`return segTxKeys(tx).map(k=>'<div class="seg-dl"><span class="seg-dt">'+D.SEG_TX[k][0]+'</span><span class="seg-dd">'+`,
+      `esc(tx[k])+'</span></div>').join('');`])]);
 }
-
 /* 11.11, итерация «MoM и меню»: MoM — только значение (периоды в подсказке), значки у графиков, кнопка меню с aria-expanded */
 {
   const op=A.go('onepager'), tb=op.slice(op.indexOf('class="mtable'));

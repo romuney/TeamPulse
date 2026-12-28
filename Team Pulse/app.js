@@ -393,41 +393,74 @@ function renderHead(){
      окно водопада — в его заголовке («с 1 декабря …») */
   if(ENV)html+=pilotChips();
   $('#chips').innerHTML=html;
-  /* 17.12 (исправления в интерфейс.md): четвёртая строка — описание сегмента текущего юнита (если есть) и подсказка
-     про настройку; название действия — фактическая надпись кнопки #btnSetup, клик — тот же openSetup() */
+  /* 17.12 (исправления в интерфейс.md): четвёртая строка шапки — сегмент руководителя. 22.12 (правки.md, п. 1): общего текста
+     «Ты всегда можешь переключить юнит…» под заголовком больше нет — без описания сегмента строка пустая (кнопка «Настрой свой
+     дашборд» — в шапке, на месте) */
   const sn=$('#segNote');
   if(sn){
-    const sd=D.segDesc(S), bs=$('#btnSetup'), bl=(bs&&bs.textContent.trim())||'Настрой свой дашборд';
-    /* 21.12 (владелец, макеты сегмента, вариант A): сегмент — узкой карточкой: название, сколько метрик и вкладок даёт набор
-       сегмента, «Изменить набор» (окно настройки на колонке «Метрики»). Без признаков уровня / направления / размера —
-       их нет в датасете. Нет описания сегмента — прежний общий текст */
-    const ss=sd?D.segSet():null;
-    /* 21.12 (владелец): у названия сегмента — ⓘ с двумя текстами из датасета: что это за сегмент и почему вы в нём.
-       Высота карточки та же; подсказку показывают наведение, фокус и касание. Текстов нет (старый датасет, пустые поля) —
-       значка нет, карточка как была */
+    const sd=D.segDesc(S);
+    /* 21.12 (владелец, макеты сегмента, вариант A): сегмент — карточкой: название, сколько метрик и вкладок даёт набор сегмента,
+       «Изменить набор» (окно настройки на колонке «Метрики»). Без признаков уровня / направления / размера — их нет в датасете.
+       22.12 (правки.md, п. 2, стр. 3 макета): под названием — описание сегмента (about = metric_rationale), справа над кнопками —
+       «Под сегмент включено…», ниже в ряд «Изменить набор» и «Почему так?» (why = segment_desc_full, панель под кнопкой).
+       Текста нет — строки или кнопки нет */
+    const ss=sd?D.segSet():null, tx=sd?D.segTexts():{about:'',why:''};
+    /* текста «почему» в этом ответе нет — открытой панели не остаётся */
+    if(!tx.why)segWhy=false;
+    const old=sn.querySelector?sn.querySelector('.seg-pop'):null;
+    const back=!!(segWhy&&old&&old.contains&&old.contains(document.activeElement));
     sn.classList.toggle('seg',!!sd);
-    sn.innerHTML=sd?'<div class="seg-card" role="group" aria-label="Ваш сегмент">'+SEG_ICO+
-      '<div class="seg-tx"><div class="seg-k">Ваш сегмент</div><div class="seg-n"><span class="seg-nm">'+esc(sd)+'</span>'+segInfo()+'</div>'+
-      '<div class="seg-m">'+(ss?'Под сегмент включено <b>'+ss.metrics+'</b> '+U.plural(ss.metrics,['метрика','метрики','метрик'])+
-        ' на <b>'+ss.tabs+'</b> '+U.plural(ss.tabs,['вкладке','вкладках','вкладках']):'Показаны все метрики')+'</div></div>'+
-      '<button type="button" class="seg-act" data-setup="met" aria-haspopup="dialog">Изменить набор</button></div>'
-      :'Ты всегда можешь переключить юнит на другой тебе доступный и добавить/убрать метрики для отображения по кнопке '+
-      '<button type="button" class="rh-note-act" data-setup="1" aria-haspopup="dialog">«'+esc(bl)+'»</button>.';
+    sn.innerHTML=sd?segCard(sd,ss,tx):'';
+    /* шапка перерисовалась с открытой панелью, фокус был в ней — вернуть фокус в новую панель */
+    if(back){const p=sn.querySelector('.seg-pop');if(p&&p.focus)p.focus({preventScroll:true})}
   }
   const fr=$('#freshness');
   /* 20.10: последний месяц — текущий, данные по дату данных; закрыт — как раньше */
   if(fr)fr.innerHTML='<span class="dot"></span>'+(D.PARTIAL?'данные на <b>'+esc(D.ASOF_LABEL)+'</b>':'закрытый месяц <b>'+esc(D.CMP.cur)+'</b>');
 }
-/* 21.12 (владелец, выбор по оформлению): ⓘ у названия сегмента в шапке — подсказка из двух текстов ответа: «О сегменте»
-   (about — metric_rationale) и «Почему вы в нём» (why — segment_desc_full). Ни одного текста — значка нет. Разметку подсказки
-   собирает общий конструктор (U.tipAttr), снаружи esc() не зовём */
-function segInfo(){
-  /* «**» в тексте из данных конструктор подсказки прочитал бы как жирный (в окне настройки тот же текст показывается как есть) —
-     между звёздочками ставится невидимый неразрывный знак U+2060 */
-  const tx=D.segTexts(), text=segTxKeys(tx).map(k=>'**'+D.SEG_TX[k][1]+'** '+tx[k].replace(/\*\*/g,'*'+String.fromCharCode(8288)+'*')).join('\n');
-  if(!text)return '';
-  return '<span class="info seg-info" tabindex="0" data-tipfocus'+U.tipAttr({title:'Ваш сегмент',text})+
-    ' aria-label="О сегменте и почему вы в нём">i</span>';
+/* 22.12 (правки.md, п. 2; макет «Сегмент руководителя», вариант A, стр. 3): карточка «Ваш сегмент» — слева значок и три строки
+   (подпись, название, описание сегмента — about, он же metric_rationale), справа «Под сегмент включено N метрик на M вкладках»
+   и под ним кнопки: «Изменить набор» и «Почему так?» (когда есть текст «почему» — why, он же segment_desc_full). Описания нет —
+   строки нет, текста «почему» нет — кнопки нет, ни одного текста — карточка как была. ⓘ у названия (21.12) снят: его роль
+   выполняют описание и кнопка. Тексты — как есть, через esc(), целиком */
+function segCard(sd,ss,tx){
+  return '<div class="seg-card" role="group" aria-label="Ваш сегмент">'+SEG_ICO+
+    '<div class="seg-tx"><div class="seg-k">Ваш сегмент</div><div class="seg-n"><span class="seg-nm">'+esc(sd)+'</span></div>'+
+    (tx.about?'<div class="seg-d">'+esc(tx.about)+'</div>':'')+'</div>'+
+    '<div class="seg-r"><div class="seg-m">'+(ss?'Под сегмент включено <b>'+ss.metrics+'</b> '+U.plural(ss.metrics,['метрика','метрики','метрик'])+
+      ' на <b>'+ss.tabs+'</b> '+U.plural(ss.tabs,['вкладке','вкладках','вкладках']):'Показаны все метрики')+'</div>'+
+    '<div class="seg-btns"><button type="button" class="seg-act" data-setup="met" aria-haspopup="dialog">Изменить набор</button>'+
+    (tx.why?'<button type="button" class="seg-act why" data-segwhy="1" aria-expanded="'+(segWhy?'true':'false')+'"'+
+      (segWhy?' aria-controls="segWhy"':'')+'>Почему так?</button>':'')+'</div></div>'+(tx.why&&segWhy?segWhyPop(tx.why):'')+'</div>';
+}
+/* панель «Почему так?» — белый лист под кнопкой (как панель варианта B на стр. 4 макета; на узком экране — в потоке, на всю
+   ширину карточки — styles.css): заголовок и текст segment_desc_full целиком, как текст — теги и «**» не разбираются */
+function segWhyPop(why){
+  return '<div class="seg-pop" id="segWhy" role="region" aria-labelledby="segWhyH" tabindex="-1">'+
+    '<div class="seg-ph" id="segWhyH">Почему так?</div><div class="seg-px">'+esc(why)+'</div></div>';
+}
+/* 22.12: панель «Почему так?» раскрывается только кнопкой — наведение не способ (длинный текст в общей подсказке не читается).
+   Закрывают повторный клик, клик мимо и Esc. При открытии фокус уходит в панель, при закрытии — на кнопку (focus=true).
+   Состояние — в памяти отчёта: перерисовка шапки без клика (шаг тура, клавиатурная смена вкладки) панель не закрывает — клик мимо
+   закрывает её раньше. Сегмент приходит с каждым ответом датасета по логину, между сессиями хранить нечего; в Proteus скрипт
+   перезапускается на каждый ответ — с новым ответом панель закрыта */
+let segWhy=false;
+function segWhyShow(on,focus){
+  const sn=$('#segNote'), b=sn.querySelector?sn.querySelector('[data-segwhy]'):null;
+  if(!b)return;
+  segWhy=!!on;
+  b.setAttribute('aria-expanded',segWhy?'true':'false');
+  if(segWhy)b.setAttribute('aria-controls','segWhy');else b.removeAttribute('aria-controls');
+  const old=sn.querySelector('.seg-pop');
+  if(old&&old.parentNode)old.parentNode.removeChild(old);
+  if(segWhy){
+    const c=sn.querySelector('.seg-card');
+    if(c&&c.insertAdjacentHTML)c.insertAdjacentHTML('beforeend',segWhyPop(D.segTexts().why));
+    const p=sn.querySelector('.seg-pop');
+    /* тот же проход по тексту, что делает render() (tidyText): название в «ёлочках» не рвётся между строк */
+    if(p)tidyText(p);
+    if(focus&&p&&p.focus)p.focus();
+  }else if(focus&&b.focus)b.focus();
 }
 /* те же два текста строками — в блоке набора окна настройки: подпись слева, текст целиком */
 function segPickTx(){
@@ -1188,6 +1221,11 @@ on(document,'click',e=>{
   if(t.closest('#pulseClose')){pulse(false);return}
   if(t.closest('#pulseToHelp')){pulse(false);tourStart(S.tab==='onepager'?'onepager':'block');return}
 
+  /* 22.12: панель «Почему так?» в карточке сегмента закрывается кликом мимо — той же проверкой без return: клик срабатывает
+     по назначению. Клик по кнопке — раскрыть (фокус в панель) или закрыть (фокус на кнопку) */
+  if(segWhy&&!t.closest('#segNote .seg-pop')&&!t.closest('[data-segwhy]'))segWhyShow(false);
+  if(t.closest('[data-segwhy]')){segWhyShow(!segWhy,true);return}
+
   /* модалки и кнопки шапки */
   if(t.closest('#btnSetup')||t.closest('[data-setup]')){const ds=t.closest('[data-setup]');openSetup(ds&&ds.dataset.setup);return}
   if(t.closest('#btnApply')){applySetup();return}
@@ -1503,6 +1541,8 @@ on(document,'keydown',e=>{
   }
   if(e.key==='Escape'){
     const ovl=!$('#setupOvl').classList.contains('hidden');
+    /* 22.12: панель «Почему так?» — Esc закрывает её и возвращает фокус на кнопку (окно настройки открыто — Esc по-прежнему ему) */
+    if(!ovl&&segWhy){segWhyShow(false,true);return}
     closeSetup();navOpen(false);pulse(false);
     if(!ovl&&S.mxFull){S.mxFull=false;render(true);return}
     /* мониторинг: Escape снимает выбор строки таблицы */
@@ -1570,10 +1610,11 @@ function tourSteps(v){
       'Точка на значке — сигнал блока: красная — есть что разбирать. Кнопка сверху сворачивает панель до значков.'});
     add({sel:'#crumbs',lock:true,title:'Где вы',html:'Путь к подразделению: клик по уровню — перейти к нему, «↑ Уровнем выше» — к родителю.'});
     add({sel:'#chips',lock:true,title:'Фильтры и сравнение',html:'Применённые фильтры (× снимает фильтр), с чем сравниваем и тип численности.'});
-    /* 21.12: цель есть только при описании сегмента в ответе — иначе шаг пропускается сам */
-    add({sel:'#segNote .seg-info',lock:true,title:'О сегменте',
-      html:'Значок <b>i</b> у названия сегмента — подсказка: что это за сегмент и почему вы в нём. Те же два текста — в окне '+
-        '«Настрой свой дашборд», в наборе по вашему сегменту.'});
+    /* 22.12 (правки.md, п. 2): шаг — про кнопку «Почему так?» в карточке сегмента. Она есть только при тексте «почему» в ответе —
+       иначе цели нет и шаг пропускается сам */
+    add({sel:'#segNote [data-segwhy]',lock:true,title:'Почему так?',
+      html:'Нажмите — под кнопкой откроется объяснение, почему вы отнесены к этому сегменту. Рядом — «Изменить набор»: '+
+        'окно «Настрой свой дашборд» сразу на метриках.'});
     add({sel:'#btnSetup',demo:true,done:()=>!$('#setupOvl').classList.contains('hidden'),title:'Настрой свой дашборд',
       html:'Подразделение, фильтры и метрики — в одном окне.',hint:'Нажмите на подсвеченную кнопку или «Показать».'});
     add({sel:'#setupOvl .sc-org',drawer:true,lock:true,title:'Управленческая структура',
