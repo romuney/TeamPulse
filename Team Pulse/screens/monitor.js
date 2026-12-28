@@ -108,20 +108,26 @@ function catBlock(md){
     note:'Фильтры — выбранные в отчёте.'})+' aria-label="Как считаются доли">i</span>';
   const cards=[['normal','Норма',G.C_MON.normal],['under','Недоработка',G.C_MON.under],['over','Переработка',G.C_MON.over],['grey','Не размечено',G.C_MON.grey]]
     .filter(x=>x[0]!=='grey'||c.grey!=null).map(x=>({id:'c'+x[0],name:x[1],n:c[x[0]]||0,bg:x[2],sub:pc(c[x[0]]||0)+' выборки'}));
-  /* 28.12.2026 (`В работу/правки.md`): под карточками — пометка о различии с мастер-отчётом. Здесь — численность на конец месяца
-     или недели (по режиму «Месяц | Неделя»), в мастер-отчёте — динамика по персоналу, она считается не на конец периода и по другой
-     логике. Одно место на оба представления — блок общий; расчёты и данные не меняются, только пояснение. Оформление — сноска без
-     плашки, но цветом второго плана (.mon-diff в стилях): пояснение, которое нужно прочесть, светло-серым не набирают */
-  const diff='<div class="tbl-note mon-diff">Численность здесь — на конец '+(W?'недели':'месяца')+'. В мастер-отчёте вместо неё — динамика по персоналу: '+
-    'она считается не на конец периода, а по другой логике. Поэтому значения здесь и в мастер-отчёте могут отличаться.</div>';
   return '<div class="bt-cap mon-cat-cap">Состав по категориям '+info+'<span class="bt-sub">'+U.esc(mon)+' · '+D.fmtInt(hc)+' чел</span></div>'+
-    U.shareCards({static:true,cards:cards})+diff;
+    U.shareCards({static:true,cards:cards});
 }
 /* 12.11 (итерация «настройки, One Pager, мониторинг», п. 12): блок «За 16 недель» и три KPI (прогулы, работа в выходные,
    звонки в Толк) сняты; остаётся состав по категориям и всё, что ниже */
 function kpiBlock(lp,md){
   const c=catBlock(md);
   return c?'<div class="mon-kpi">'+c+'</div>':'';
+}
+/* 28.12.2026 (`В работу/правки.md`; в тот же день владелец: «относится к столбчатой диаграмме — перенести ниже и выделить
+   рамочкой»): пометка о различии с мастер-отчётом — под графиком «Состав по категориям, чел», в рамке. Здесь — численность
+   на конец месяца или недели (по режиму «Месяц | Неделя»), в мастер-отчёте — динамика по персоналу, она считается не на конец
+   периода и по другой логике. График и пометка — в одной обёртке .mon-stack: первая ячейка .sm-grid, на всю ширину, на узкой
+   панели — колонка. Одно место на оба представления; расчёты и данные не меняются, только пояснение */
+function monDiff(W){
+  return '<div class="tbl-note mon-diff">Численность здесь — на конец '+(W?'недели':'месяца')+'. В мастер-отчёте вместо неё — динамика по персоналу: '+
+    'она считается не на конец периода, а по другой логике. Поэтому значения здесь и в мастер-отчёте могут отличаться.</div>';
+}
+function stackChart(P,opt,W){
+  return '<div class="mon-stack">'+G.chart('stack',{periods:P},opt)+monDiff(W)+'</div>';
 }
 
 /* колонки таблицы подразделений (месячный вид); недельный — те же с подписью недели (SC.blocks.monitor.cols) */
@@ -195,8 +201,8 @@ SC.blocks.monitor={
       if(wd.error)return sw+U.empty('Недельные данные не сходятся','Цифры не показываем, чтобы не ввести в заблуждение. Обновите страницу; если не поможет — сообщите владельцу отчёта.');
       if(!wd.weeks.some(x=>!x.gap))return sw+U.empty('Под эти фильтры никто не попал','Снимите один из фильтров в шапке или выберите другое подразделение.');
       const P=wd.months, pl=perLine(P,true,ctx.lp), gaps=P.filter(x=>x.gap).length;
-      return sw+kpiBlock(ctx.lp,wd)+'<div class="sm-grid">'+G.chart('stack',{periods:P},{title:'Состав по категориям, чел',
-          legend:G.MON_CATS.map(c=>({name:c[1],color:C[c[0]]})),period:pl&&pl.cats()})+
+      return sw+kpiBlock(ctx.lp,wd)+'<div class="sm-grid">'+stackChart(P,{title:'Состав по категориям, чел',
+          legend:G.MON_CATS.map(c=>({name:c[1],color:C[c[0]]})),period:pl&&pl.cats()},W)+
         G.chart('pline',{periods:P,key:'hours'},{title:'Средняя рабочая активность, ч/день',name:'Средняя рабочая активность',sm:true,period:pl&&pl.hours()})+
         G.chart('pline',{periods:P,key:'talk'},{title:'Средняя доля звонков в Толк, % рабочего времени',name:'Средняя доля звонков в Толк',fmt:'pct',sm:true,period:pl&&pl.talk()})+'</div>'+
         '<div class="tbl-note">В неделе — люди с рабочими днями по табелю; категория недели — по большинству рабочих дней, часы и доля звонков — среднее по людям.'+
@@ -207,8 +213,8 @@ SC.blocks.monitor={
     /* 05.11, заказчик: отметка периода кликом по столбику снята — графики без выделения */
     const wk=false, P=md.months;
     /* пробник без витрины по неделям и без мониторинга по дням: часы и звонки — заглушки */
-    if(md.monthly&&!md.daily)return sw+covNote(md)+kpiBlock(ctx.lp,md)+'<div class="sm-grid">'+G.chart('stack',{periods:P},{title:'Состав по категориям, чел',
-        legend:G.MON_CATS.map(c=>({name:c[1],color:C[c[0]]})),h:270})+
+    if(md.monthly&&!md.daily)return sw+covNote(md)+kpiBlock(ctx.lp,md)+'<div class="sm-grid">'+stackChart(P,{title:'Состав по категориям, чел',
+        legend:G.MON_CATS.map(c=>({name:c[1],color:C[c[0]]})),h:270},W)+
       /* 22.10: блоки динамики рабочей активности и звонков в Толк стоят на месте (файл Антона, 2.3 и 2.4);
          в основной таблице часов и звонков нет — они заполнятся с витриной мониторинга */
       monPh('Средняя рабочая активность, ч/день','Средняя рабочая активность в часах в день по месяцам и неделям.')+
@@ -216,8 +222,8 @@ SC.blocks.monitor={
     /* 31.10 (поставка 82): графики мониторинга — малые кратные с одной осью периодов: на широкой панели сеткой.
        Поставка 104 (заказчик): низкие (sm) — лист короче; под заголовком — среднее за период */
     const pl=perLine(P,wk,ctx.lp);
-    return sw+covNote(md)+kpiBlock(ctx.lp,md)+'<div class="sm-grid">'+G.chart('stack',{periods:P},{title:'Состав по категориям, чел',
-        legend:G.MON_CATS.map(c=>({name:c[1],color:C[c[0]]})),period:pl&&pl.cats()})+
+    return sw+covNote(md)+kpiBlock(ctx.lp,md)+'<div class="sm-grid">'+stackChart(P,{title:'Состав по категориям, чел',
+        legend:G.MON_CATS.map(c=>({name:c[1],color:C[c[0]]})),period:pl&&pl.cats()},W)+
       G.chart('pline',{periods:P,key:'hours'},{title:'Средняя рабочая активность, ч/день',name:'Средняя рабочая активность',sm:true,period:pl&&pl.hours()})+
       G.chart('pline',{periods:P,key:'talk'},{title:'Средняя доля звонков в Толк, % рабочего времени',name:'Средняя доля звонков в Толк',fmt:'pct',sm:true,period:pl&&pl.talk()})+'</div>';
   }
