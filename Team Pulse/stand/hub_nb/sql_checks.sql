@@ -6,6 +6,7 @@
 -- =============================================================================
 drop table if exists teampulse_hub_chk;
 create table teampulse_hub_chk as
+
 select 1 as n, 'корень - люди: численность последнего месяца'::text as check_nm, 1 as must,
        ((select sum(hc_cnt) from teampulse_hub_series
           where node_rk = (select root_rk from teampulse_hub_meta)

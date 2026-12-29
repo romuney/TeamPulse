@@ -33,8 +33,11 @@ with base as (
 , office_traffic as (
     select month
         , mdm_employee_rk
-        , sum(case when office_emp_flg = 1 and main_office_visit_rn <= 1 then 1 else 0 end) as work_day_amt
-        , sum(case when office_emp_flg = 1 and main_office_visit_rn = 1 then office_visit_flg else 0 end) as office_visit_amt
+        -- 25.12 (владелец): посещаемость по всей компании — база ВСЕХ активных с рабочим днём (как
+        -- мастер 10341 «посещ-ть»), а не только активных с закреплённым офисом; визит — главный офис
+        -- дня (rn = 1), знаменатель — строки rn <= 1; fix_* — то же у владельцев фиксов (fix_flg = 1)
+        , sum(case when main_office_visit_rn <= 1 then 1 else 0 end) as work_day_amt
+        , sum(case when main_office_visit_rn = 1 then office_visit_flg else 0 end) as office_visit_amt
         -- 11.11 (исследование посещаемости): база посещаемости людьми — 1, если у человека в месяце был рабочий день с
         -- закреплённым офисом (знаменатель посещаемости); в отчёте — «по N сотрудникам с закреплённым офисом из M»
         , max(case when office_emp_flg = 1 and main_office_visit_rn <= 1 then 1 else 0 end) as office_emp_cnt
@@ -55,21 +58,23 @@ with base as (
     select month
         , mdm_employee_rk
         , office_city_nm
-        , sum(case when office_emp_flg = 1 and main_office_visit_rn = 1 then office_visit_flg else 0 end) as visit_count
-        , sum(case when office_emp_flg = 1 and main_office_visit_rn <= 1 then 1 else 0 end) as work_day_count
+        -- 25.12 (владелец): города — база ВСЕХ активных с рабочим днём (как серии wday/ovis), а не только
+        -- активных с закреплённым офисом; визит — главный офис дня (rn = 1), знаменатель — строки rn <= 1
+        , sum(case when main_office_visit_rn = 1 then office_visit_flg else 0 end) as visit_count
+        , sum(case when main_office_visit_rn <= 1 then 1 else 0 end) as work_day_count
         , sum(case when booking_violation_flg is not null then booking_flg else 0 end) as booking_count
         , sum(booking_violation_flg) as booking_viol_count
-        , sum(case when office_emp_flg = 1 and main_office_visit_rn = 1 then visit_violation_flg else 0 end) as visit_viol_count
+        , sum(case when main_office_visit_rn = 1 then visit_violation_flg else 0 end) as visit_viol_count
     from base
     -- 09.11 (hub checks № 33: посещения по городам = посещения): посещение без города — строкой «-» (в отчёте «Не
     -- указано»); было — отбрасывалось, и сумма по городам была меньше посещений
     group by month, mdm_employee_rk, office_city_nm
     -- 09.11 (бой: посещения по городам меньше посещений): visit_violation_flg бывает NULL — сумма с NULL давала NULL, и
     -- строка города выпадала вместе с посещениями. Каждое слагаемое — через coalesce
-    having coalesce(sum(case when office_emp_flg = 1 and main_office_visit_rn <= 1 then 1 else 0 end), 0)
-         + coalesce(sum(case when office_emp_flg = 1 and main_office_visit_rn = 1 then office_visit_flg else 0 end), 0)
+    having coalesce(sum(case when main_office_visit_rn <= 1 then 1 else 0 end), 0)
+         + coalesce(sum(case when main_office_visit_rn = 1 then office_visit_flg else 0 end), 0)
          + coalesce(sum(case when booking_violation_flg is not null then booking_flg else 0 end), 0)
-         + coalesce(sum(case when office_emp_flg = 1 and main_office_visit_rn = 1 then visit_violation_flg else 0 end), 0) > 0
+         + coalesce(sum(case when main_office_visit_rn = 1 then visit_violation_flg else 0 end), 0) > 0
 )
 -- сворачиваем в json
 , city_json as (

@@ -1,4 +1,4 @@
-title: TeamPulse Hub
+title: TeamPulse Hub_Prod
 formElements:
   - type: MULTISELECT
     label: multiselect_1
@@ -634,6 +634,13 @@ paragraphs:
       left join usr_cross_data.team_pulse_manager_segments tpm on uhs.leader_mdm_employee_rk = tpm.mdm_employee_rk
       left join usr_cross_data.team_pulse_segment_metrics sm on tpm.priority_segment = sm.segment
       where 1=1
+      ;
+
+      select * from usr_cross_data.team_pulse_segment_metrics
+      limit 100;
+
+      select * from usr_cross_data.team_pulse_manager_segments
+      limit 10;
     isEnabled: true
   - sid: 957e1dfb-0b94-55a0-a3d9-b073d4ae22ef
     title: org_structure
@@ -676,6 +683,9 @@ paragraphs:
           , uhs.segment
           , uhs.segment_desc
           , uhs.suggested_metrics
+
+          , segment_desc_full
+          , metric_rationale
       FROM prep
       LEFT JOIN unit_head_segmentation uhs
           ON prep.mng_unit_rk = uhs.management_unit_rk AND prep.report_month = uhs.report_month
@@ -965,8 +975,11 @@ paragraphs:
       , office_traffic as (
           select month
               , mdm_employee_rk
-              , sum(case when office_emp_flg = 1 and main_office_visit_rn <= 1 then 1 else 0 end) as work_day_amt
-              , sum(case when office_emp_flg = 1 and main_office_visit_rn = 1 then office_visit_flg else 0 end) as office_visit_amt
+              -- 25.12 (владелец): посещаемость по всей компании — база ВСЕХ активных с рабочим днём (как
+              -- мастер 10341 «посещ-ть»), а не только активных с закреплённым офисом; визит — главный офис
+              -- дня (rn = 1), знаменатель — строки rn <= 1; fix_* — то же у владельцев фиксов (fix_flg = 1)
+              , sum(case when main_office_visit_rn <= 1 then 1 else 0 end) as work_day_amt
+              , sum(case when main_office_visit_rn = 1 then office_visit_flg else 0 end) as office_visit_amt
               -- 11.11 (исследование посещаемости): база посещаемости людьми — 1, если у человека в месяце был рабочий день с
               -- закреплённым офисом (знаменатель посещаемости); в отчёте — «по N сотрудникам с закреплённым офисом из M»
               , max(case when office_emp_flg = 1 and main_office_visit_rn <= 1 then 1 else 0 end) as office_emp_cnt
@@ -987,21 +1000,23 @@ paragraphs:
           select month
               , mdm_employee_rk
               , office_city_nm
-              , sum(case when office_emp_flg = 1 and main_office_visit_rn = 1 then office_visit_flg else 0 end) as visit_count
-              , sum(case when office_emp_flg = 1 and main_office_visit_rn <= 1 then 1 else 0 end) as work_day_count
+              -- 25.12 (владелец): города — база ВСЕХ активных с рабочим днём (как серии wday/ovis), а не только
+              -- активных с закреплённым офисом; визит — главный офис дня (rn = 1), знаменатель — строки rn <= 1
+              , sum(case when main_office_visit_rn = 1 then office_visit_flg else 0 end) as visit_count
+              , sum(case when main_office_visit_rn <= 1 then 1 else 0 end) as work_day_count
               , sum(case when booking_violation_flg is not null then booking_flg else 0 end) as booking_count
               , sum(booking_violation_flg) as booking_viol_count
-              , sum(case when office_emp_flg = 1 and main_office_visit_rn = 1 then visit_violation_flg else 0 end) as visit_viol_count
+              , sum(case when main_office_visit_rn = 1 then visit_violation_flg else 0 end) as visit_viol_count
           from base
           -- 09.11 (hub checks № 33: посещения по городам = посещения): посещение без города — строкой «-» (в отчёте «Не
           -- указано»); было — отбрасывалось, и сумма по городам была меньше посещений
           group by month, mdm_employee_rk, office_city_nm
           -- 09.11 (бой: посещения по городам меньше посещений): visit_violation_flg бывает NULL — сумма с NULL давала NULL, и
           -- строка города выпадала вместе с посещениями. Каждое слагаемое — через coalesce
-          having coalesce(sum(case when office_emp_flg = 1 and main_office_visit_rn <= 1 then 1 else 0 end), 0)
-               + coalesce(sum(case when office_emp_flg = 1 and main_office_visit_rn = 1 then office_visit_flg else 0 end), 0)
+          having coalesce(sum(case when main_office_visit_rn <= 1 then 1 else 0 end), 0)
+               + coalesce(sum(case when main_office_visit_rn = 1 then office_visit_flg else 0 end), 0)
                + coalesce(sum(case when booking_violation_flg is not null then booking_flg else 0 end), 0)
-               + coalesce(sum(case when office_emp_flg = 1 and main_office_visit_rn = 1 then visit_violation_flg else 0 end), 0) > 0
+               + coalesce(sum(case when main_office_visit_rn = 1 then visit_violation_flg else 0 end), 0) > 0
       )
       -- сворачиваем в json
       , city_json as (
@@ -1067,9 +1082,9 @@ paragraphs:
       --   - два месяца — последний месяц all_metrics и прошлый (первое условие — отсечение партиций по дате);
       --   - поставка 90: три месяца — последний и два перед ним: при неполном последнем месяце отчёту нужны два закрытых
       --     (с месяца перед последним закрытым) и дни неполного; «hub · 4» берёт нужные.
-      --   06.11: база мастера (борд «Посещаемость и бронирование офисов», выгрузки мастера) — активная численность
-      --     с закреплённым офисом (active_office_emp_flg = 'Да'), визит — главный офис дня (rn = 1), день — строка
-      --     rn <= 1: сумма календаря за месяц = wday/ovis серии (проверка №13), день — как месяц мастера.
+      --   06.11: визит — главный офис дня (rn = 1), день — строка rn <= 1; 25.12 (владелец): база календаря —
+      --     ВСЕ активные с рабочим днём (как серии wday/ovis и мастер 10341 «посещ-ть»), без ограничения
+      --     закреплённым офисом: сумма календаря за месяц = wday/ovis серии (проверка №13), день — как месяц мастера.
       -- ======================================================================
       drop table if exists office_traffic_calendar ;
       create table office_traffic_calendar as
@@ -1089,10 +1104,10 @@ paragraphs:
           where calendar_dt >= date_trunc('month', current_date - interval '3 month')
           and calendar_dt >= (select max(report_month)::date - interval '2 month' from all_metrics)
           and work_day_flg = 1
-          -- 06.11: база мастера — активная численность с закреплённым офисом (active_office_emp_flg = 'Да'),
-          -- сумма календаря за месяц = wday/ovis серии (проверка №13), посещаемость дня = как в мастере
+          -- 25.12 (владелец): база календаря — ВСЕ активные с рабочим днём (как серии wday/ovis и мастер
+          -- 10341 «посещ-ть»), без ограничения закреплённым офисом; сумма календаря = wday/ovis серии (№13)
           and active_type_nm = 'Активная'
-          and active_office_emp_flg = 'Да'
+          --and active_office_emp_flg = 'Да'
       )
 
       select c.report_month,
@@ -2277,7 +2292,7 @@ paragraphs:
       left join (select prk, count(*) as kids from teampulse_hub_node where prk <> '' group by prk) k on k.prk = n.rk
       left join teampulse_hub_head h on h.unit_rk = n.rk
       left join (select management_unit_rk, report_month, segment, segment_desc, segment_desc_full, metric_rationale,
-                       suggested_metrics
+                            suggested_metrics
                  from unit_head_segmentation) seg
             on seg.management_unit_rk::text = n.rk  -- 07.12: ключ юнита источника — к тексту, как mng_unit_rk::text в других параграфах
            and seg.report_month = (select lm from teampulse_hub_cal)
@@ -4389,6 +4404,7 @@ paragraphs:
       -- =============================================================================
       drop table if exists teampulse_hub_chk;
       create table teampulse_hub_chk as
+
       select 1 as n, 'корень - люди: численность последнего месяца'::text as check_nm, 1 as must,
              ((select sum(hc_cnt) from teampulse_hub_series
                 where node_rk = (select root_rk from teampulse_hub_meta)
@@ -5280,5 +5296,17 @@ paragraphs:
 
       distributed by (mdm_employee_rk, report_month);
     isEnabled: false
+  - sid: 01a2bd9e-48c9-72ca-bd2b-f59a625cb3bc
+    title: diag-dec
+    shebang: gp
+    code: |-
+      select table_schema, table_name from information_schema.tables where table_name in ('teampulse_hub_series','all_metrics_with_performance_and_office_traffic_and_grt','teampulse_hub_series_week') order by table_schema, table_name
+    isEnabled: true
+  - sid: 01a2c0b3-9a9f-7502-af5b-1dabacd41c8b
+    title: diag-dec2
+    shebang: gp
+    code: |-
+      select table_schema, table_name from information_schema.tables where table_name in ('teampulse_hub_series','all_metrics_with_performance_and_office_traffic_and_grt','teampulse_hub_series_week') order by table_schema, table_name
+    isEnabled: true
 aiProperties:
   context: ""
