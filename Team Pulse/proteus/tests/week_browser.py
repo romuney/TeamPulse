@@ -75,7 +75,7 @@ try:
         pg.locator('.split-l th[data-tsort^="hc:"]').first.click(); pg.wait_for_timeout(150)  # sort by people: missing goes last, not as 0
         assert 'Отдел 22' in pg.locator('.split-l tr.urow').last.inner_text() and not errs, errs
         pg.close(); html = html_ok
-        # shipped minified ES5 artifact in an opaque-origin sandbox
+        # the stand's built minified ES5 artifact (file 3 of the single delivery = test stand) in an opaque-origin sandbox
         code = next((ROOT / 'Поставка — TeamPulse Hub').glob('3. *.js')).read_text()
         pg = b.new_page(viewport={'width': 1440, 'height': 1000}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.set_content("""<iframe sandbox="allow-scripts" style="width:100%;height:980px;border:0" srcdoc='<html><body style="margin:0"><div _echarts_instance_="t" style="height:100vh"></div></body></html>'></iframe>""")
@@ -86,6 +86,6 @@ try:
         assert 'ошибка чарта' not in fr.locator('body').inner_text() and not errs, errs
         b.close()
     print('PASS: monitoring month by default, week switch (charts, table columns, chapter head, window caption, gap note), '
-          'URL keeps the week, back to month restores the view, 3 widths; shipped ES5 artifact in sandbox')
+          'URL keeps the week, back to month restores the view, 3 widths; stand ES5 artifact in sandbox')
 finally:
     srv.shutdown(); srv.server_close()

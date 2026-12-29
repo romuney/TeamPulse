@@ -694,7 +694,7 @@ WITH
       GROUP BY u3, k3, v3
       HAVING n4 > 0
       UNION ALL
-      {# Годовое ревью только единого тестового контура; production mix не расширяется. #}
+      {# Годовое ревью — в обеих поставках (в «по частям» — с 10.12, из этой же таблицы ноутбука); общая production mix не расширяется. #}
       SELECT ifNull(node_rk, '') AS u3, ifNull(mx_key, '') AS k3, ifNull(mx_val, '') AS v3,
              sum(toFloat64(ifNull(mx_n, 0))) AS n4
       FROM prod_proteus.teampulse_hub_review_test

@@ -1,6 +1,7 @@
 /* TeamPulse Hub — чарт Proteus (тип ECHARTS), пробник. СОБРАН АВТОМАТИЧЕСКИ:
 не правьте здесь — правка живёт в исходниках макета (папка «Team Pulse»),
-сборка: cd "Team Pulse/proteus" && node build.js.
+сборка: cd "Team Pulse/proteus" && node build.js --single — только тестовый стенд (единая поставка);
+без --single пишется ещё и чарт продовой поставки «по частям», её собирает её build.cjs.
 Данные — датасет teampulse_hub (файл 2, схема таблицы 15.10.2026). «Измерения» чарта —
 все колонки датасета: role, id, pid, lvl, nm, kids, j, m_hc, m_act, m_avg, m_hire, m_fire,
 m_reg, m_tin, m_tout, m_pnor, m_plow, m_phig, m_pgry, mx

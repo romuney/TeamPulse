@@ -164,7 +164,7 @@ try:
             assert '33,3%' in page.locator('.review-matrix').first.inner_text()
             assert not errors,errors
             page.close()
-        # Execute the shipped ES5/minified artifact in an opaque-origin sandbox.
+        # Execute the stand's built ES5/minified artifact (file 3 of the single delivery = test stand) in an opaque-origin sandbox.
         code=(ROOT/'Поставка — TeamPulse Hub/3. Proteus — чарт TeamPulse Hub.js').read_text()
         page=browser.new_page(viewport={'width':1440,'height':1000})
         errors=[];page.on('pageerror',lambda e:errors.append(str(e)))

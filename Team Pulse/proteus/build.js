@@ -1,10 +1,15 @@
 /* ============================================================================
    proteus/build.js — сборка чарта Proteus из исходников макета.
 
-     cd "Team Pulse/proteus" && npm install && node build.js
+     cd "Team Pulse/proteus" && npm install && node build.js --single
+
+   --single — только тестовый стенд (единая поставка, «Поставка — TeamPulse Hub/»). Без флага скрипт
+   исторически пишет ещё и главный чарт с загрузчиком продовой поставки «по частям» — для стенда так
+   делать нельзя: прод собирается её build.cjs и только при переносе по решению владельца
+   (AGENTS.md, «Контуры поставки»: решение владельца 18.11.2026, подтверждено 28.12.2026).
 
    Выход — «Поставка — TeamPulse Hub/3. Proteus — чарт TeamPulse Hub.js»: один
-   файл, который владелец вставляет в чарт ECHARTS. Исходник один — макет: те же
+   файл тестового стенда, который владелец вставляет в чарт ECHARTS тестового борда. Исходник один — макет: те же
    data.js, draw.js, ui.js, экраны и app.js, что на GitHub Pages; в Proteus они
    работают в режиме пробника (proteus/real.js + prelude.js).
 
@@ -180,7 +185,8 @@ const body=index.slice(index.indexOf('<body>')+6,index.lastIndexOf('</body>'))
 const HEAD=`// ============================================================================
 // TeamPulse Hub — чарт Proteus (тип ECHARTS), пробник. СОБРАН АВТОМАТИЧЕСКИ:
 // не правьте здесь — правка живёт в исходниках макета (папка «Team Pulse»),
-// сборка: cd "Team Pulse/proteus" && node build.js.
+// сборка: cd "Team Pulse/proteus" && node build.js --single — только тестовый стенд (единая поставка);
+// без --single пишется ещё и чарт продовой поставки «по частям», её собирает её build.cjs.
 // Данные — датасет teampulse_hub (файл 2, схема таблицы 15.10.2026). «Измерения» чарта —
 // все колонки датасета: role, id, pid, lvl, nm, kids, j, m_hc, m_act, m_avg, m_hire, m_fire,
 // m_reg, m_tin, m_tout, m_pnor, m_plow, m_phig, m_pgry, mx
@@ -290,5 +296,11 @@ function makeLoader(){
     console.log('чарт-загрузчик собран: '+path.relative(dir,OUT_LOADER)+' — '+Buffer.byteLength(r.code)+' Б');
   });
 }
-make(false).then(()=>process.argv.includes('--single')?null:make(true).then(makeLoader))
+/* 29.12.2026: без --single пишутся ещё и чарты продовой поставки «по частям» — напоминание в консоли: по правилу
+   (AGENTS.md, «Контуры поставки») для стенда нужен --single, прод собирает её build.cjs при переносе по решению владельца */
+make(false).then(()=>{
+  if(process.argv.includes('--single'))return null;
+  console.error('  ! пишу ещё и чарты продовой поставки «по частям» (3 и 3а): для тестового стенда нужен --single; '+
+    'прод собирает её build.cjs — AGENTS.md, «Контуры поставки»');
+  return make(true).then(makeLoader)})
   .catch(e=>{console.error('СЖАТИЕ НЕ ПРОШЛО: '+(e.message||e));process.exit(1)});

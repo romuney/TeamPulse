@@ -8,8 +8,8 @@
 начертание, без вложенных элементов); остаётся при переключении и после перезагрузки; на 1440 / 768 / 420 без обрезки и
 прокрутки вбок; только на «Мониторинге»; без данных графика её нет; если людей нет только в последнем периоде — карточки
 говорят «нет данных», график с историей и пометка на месте; карточки и числа блока те же (сумма карточек = численность в
-подписи). Строки — синтетические, из week.cjs (данные сотрудников не используются), макет на real.js; в конце — сданный
-файл 3 (сжатый ES5) в песочнице.
+подписи). Строки — синтетические, из week.cjs (данные сотрудников не используются), макет на real.js; в конце — собранный
+файл 3 тестового стенда (сжатый ES5) в песочнице.
 usage: python mon_note_browser.py rows_week.json      (rows_week — вывод node proteus/tests/week.cjs mw.json rows_week.json)
        в песочнице агента — через pw_sandbox.py: python proteus/tests/pw_sandbox.py proteus/tests/mon_note_browser.py rows_week.json
 env:   CHROMIUM_PATH — необязательный путь к браузеру; MON_SHOT_DIR — необязательная папка снимков
@@ -180,7 +180,7 @@ try:
         assert 'нет данных мониторинга за последний месяц' in ' '.join(pg.locator('.split-r').inner_text().split()), 'cards: no people in the last month'
         assert not errs, errs
         pg.close()
-        # 4. сданный файл 3 (сжатый ES5) в песочнице без источника — та же пометка в обоих представлениях
+        # 4. собранный файл 3 тестового стенда (сжатый ES5) в песочнице без источника — та же пометка в обоих представлениях
         code = next((ROOT / 'Поставка — TeamPulse Hub').glob('3. *.js')).read_text()
         pg = b.new_page(viewport={'width': 1440, 'height': 1000}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.set_content("""<iframe sandbox="allow-scripts" style="width:100%;height:980px;border:0" srcdoc='<html><body style="margin:0"><div _echarts_instance_="t" style="height:100vh"></div></body></html>'></iframe>""")
