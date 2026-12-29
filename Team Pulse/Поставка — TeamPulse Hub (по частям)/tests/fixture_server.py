@@ -1,9 +1,14 @@
-"""Synthetic responses, real shipped charts and opaque sandbox iframes.
-No corporate data, SQL or service access. Run: python tests/fixture_server.py.
+"""Synthetic responses, real charts of the prod (split) delivery and opaque sandbox iframes.
+No corporate data, SQL or service access. Run: python tests/fixture_server.py (port 8767, or TP_PORT).
+Query: rich=1 zero=1 seg=1 stale=1 delay=<part>:<ms>,… drop=<part> single=1 (the stand's single chart as the oracle).
+29.12 (owner): weekly monitoring («mw» rows in aux) and the leader segment (meta.seg in the core meta row) are ported
+here; without seg=1 the meta row has no «seg», as in an old dataset.
 """
 import ast
 import json
+import os
 import re
+from datetime import date, timedelta
 from pathlib import Path
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
@@ -20,6 +25,34 @@ templates = {n.targets[0].id: ast.literal_eval(n.value) for n in tree.body
 PARTS = ['dict', 'core', 'people', 'flow', 'aux']
 KEYS = 'hc act avg hire fire reg tin tout pnor plow phig pgry wday ovis gapr gdec hrn hrs tlk obase hob nob ab25 ab5 we25 we5 t23 t35 t5 hrw pdw tkw'.split()
 RICH_KEYS = 'nreg vop vcl vap vtd vtn vjn hwd hov rh nrh avh fh hch fwday fovis vbk bk bkv vsv'.split()
+LINE, TAB = chr(10), chr(9)
+# 29.12: the leader segment of the current login (meta.seg): unit, code, description, metric keys of the preset and the
+# two texts of 21.12. With seg=1 the response depends on the viewer — the login of the cross-filter as_f («Смотреть как
+# пользователем»), as the real dataset returns it through me(): five logins as in the stand's as_segment_browser.py.
+SEGS = {
+    '': {'u': 'R', 's': 'middle_it', 'sd': 'Руководитель IT среднего звена', 'm': 'turnover_y,regret',
+         'sd2': 'Руководит подразделением в IT-направлении', 'mr': 'Руководители IT-команд, в фокусе — найм, текучесть и рост'},
+    'ivanov': {'u': 'A', 's': 'hiring_lead', 'sd': 'Руководитель с активным наймом', 'm': 'hire,vac_open',
+               'sd2': 'Руководит подразделением с активным наймом', 'mr': 'Руководители, у которых найм — в фокусе'},
+    'petrov': {'u': '', 's': '', 'sd': '', 'm': ''},                                        # не руководитель
+    'sidorov': {'u': 'A', 's': 'line', 'sd': '', 'm': 'nothing_known'},                    # сегмент без известных метрик
+    'aiuser': {'u': 'A', 's': 'ai_lead', 'sd': 'Руководитель AI-направления', 'm': 'hire,ai__wau'},  # ключ как в ТЗ: ai__wau
+}
+
+
+def weekly(n, chunks):
+    """Weekly monitoring rows «mw» for the aux part (in the ordinary chart they are part of the same response).
+    16 source weeks ending with the week of the data date (2026-11-10 is a Tuesday, so the last week is open); linear
+    in n, so the company is exactly A + B:
+    «ГГГГ-ММ-ДД|люди,Σчасов,n часов,Σдолей звонков,n долей,переработка,норма,недоработка,не размечено»"""
+    monday = date(2026, 11, 9)
+    rows = ''.join(
+        LINE + 'mw' + TAB + (monday - timedelta(days=7 * i)).isoformat() + '|' +
+        ','.join(str(round(v, 3)) for v in (n, 7.5 * n, n, .2 * n, n, .1 * n, .7 * n, .1 * n, .1 * n)) + TAB + '1'
+        for i in range(15, -1, -1))
+    out = dict(chunks)
+    out['aux'] = out.get('aux', '') + rows
+    return out
 
 
 def row(role, **values):
@@ -28,15 +61,22 @@ def row(role, **values):
                 j=values.pop('j', ''), ms=values.pop('ms', ''), mx=values.pop('mx', ''), **values)
 
 
-def dataset(part, mask, stale=False, rich=False, zero=False):
+def dataset(part, mask, stale=False, rich=False, zero=False, seg=False):
     filters = {m['column']: m.get('value', []) for m in mask}
     unit = (filters.get('unit_f') or ['R'])[0]
-    echo = dict(scope=unit, req=filters.get('unit_f', []), bt='old' if stale and 'tp_nonce' not in filters else 'v1', ok=1)
+    viewer = (filters.get('as_f') or [''])[0] if seg else ''
+    echo = dict(scope=unit, req=filters.get('unit_f', []), bt='old' if stale and 'tp_nonce' not in filters else 'v1', ok=1,
+                **({'as': viewer} if seg else {}))   # with a segment the echo names the viewer: parts of different viewers do not merge
     keys = KEYS + (RICH_KEYS if rich else [])
     meta = dict(n=23, m0='2025-01', lm='2026-11', dt='2026-11-10', root='R',
                 scope=unit, **{'def': 'R'}, req=echo['req'], ok=1, full=1, cuts=[], mk=','.join(keys),
                 # 10.12: annual review (meta.rv in core, counts in people) — both deliveries
                 rv='hub-2-review-2|2026')
+    if seg:
+        # 29.12: the leader segment rides in the meta row of the core part; the admin may look through other logins
+        meta['adm'] = 1
+        meta['as'] = viewer
+        meta['seg'] = dict(SEGS.get(viewer, SEGS['']))
     units = [('R', '', 100), ('A', 'R', 40), ('B', 'R', 60)] if unit == 'R' else [(unit, 'R', 40 if unit == 'A' else 60)]
     def metrics(n):
         values = dict(hc=n, act=n, avg=n, hire=4, fire=2, reg=1, tin=1, tout=1,
@@ -88,7 +128,7 @@ def dataset(part, mask, stale=False, rich=False, zero=False):
                              f'\nauc\t\t{n*8}\nauk\tНаписание кода\t{n*8}'
                              f'\nash\tp|HQ\t{n}\nasu\tp|HQ\t{n*.6}'
                              '\naih\t\t2\naiu\t\t1\nait\tCopilot\t1\naif\t2\t1')
-        return '\n'.join(chunks.values()) if part == 'all' else chunks.get(part, '')
+        return '\n'.join(weekly(n, chunks).values()) if part == 'all' else weekly(n, chunks).get(part, '')
     rows = [row('part', id=part, j=json.dumps(echo))] if part != 'all' else []
     if part in ['core', 'all']:
         rows.append(row('meta', j=json.dumps(meta)))
@@ -138,15 +178,15 @@ class Handler(BaseHTTPRequestHandler):
             # behind transparent frames, exactly like the shipped board CSS.
             board = board.replace('</style>', 'body{background:#fff '+flame+' center / 260px 180px no-repeat}</style>')
             board = board.replace("fetch('/data?c=' + c +",
-                                  "fetch('/data?rich=' + (Q.get('rich') || '') + '&zero=' + (Q.get('zero') || '') + '&c=' + c +")
+                                  "fetch('/data?rich=' + (Q.get('rich') || '') + '&zero=' + (Q.get('zero') || '') + '&seg=' + (Q.get('seg') || '') + '&c=' + c +")
             self.send(board, 'text/html; charset=utf-8')
 
     def do_POST(self):
         q = parse_qs(urlparse(self.path).query)
         mask = json.loads(self.rfile.read(int(self.headers.get('Content-Length', 0))))
         self.send(json.dumps(dataset(q['c'][0], mask, q.get('stale') == ['1'],
-                                     q.get('rich') == ['1'], q.get('zero') == ['1']), ensure_ascii=False), 'application/json')
+                                     q.get('rich') == ['1'], q.get('zero') == ['1'], q.get('seg') == ['1']), ensure_ascii=False), 'application/json')
 
 
 if __name__ == '__main__':
-    ThreadingHTTPServer(('127.0.0.1', 8767), Handler).serve_forever()
+    ThreadingHTTPServer(('127.0.0.1', int(os.environ.get('TP_PORT', '8767'))), Handler).serve_forever()

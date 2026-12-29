@@ -1,14 +1,15 @@
-"""Exercise the shipped split chart against fixture_server.py with and without growth cuts."""
+"""Exercise the prod (split) chart against fixture_server.py (port 8767 or TP_BASE) with and without growth cuts."""
 import os
 from playwright.sync_api import sync_playwright, expect
 
+BASE = os.environ.get('TP_BASE', 'http://127.0.0.1:8767/')
 with sync_playwright() as playwright:
-    browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'))
+    browser = playwright.chromium.launch(headless=True, executable_path=os.environ.get('CHROMIUM_PATH'))
     for rich in (False, True):
         page = browser.new_page(viewport={'width': 1440, 'height': 950})
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
-        page.goto('http://127.0.0.1:8767/?rich=' + str(int(rich)))
+        page.goto(BASE + '?rich=' + str(int(rich)))
         chart = page.frame_locator('iframe[src*="c=dict"]')
         unit = 'A' if rich else 'B'
         chart.locator('#btnSetup').click()
@@ -29,4 +30,4 @@ with sync_playwright() as playwright:
         assert not errors, errors
         page.close()
     browser.close()
-print('PASS: missing and populated growth cuts in the shipped split chart')
+print('PASS: missing and populated growth cuts in the prod (split) chart')

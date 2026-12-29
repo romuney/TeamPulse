@@ -1,8 +1,9 @@
 """Golden-source parity for rich delayed responses and explicit zero metrics.
 
-Uses the ordinary shipped chart as oracle, without changing it. Synthetic data
-exercises office, growth, vacancy median and weekly AI paths; it is not a SQL or
-production-volume benchmark. Start fixture_server.py first.
+Uses the stand's single chart as oracle, without changing it. Synthetic data
+exercises office, growth, vacancy median and weekly AI paths, the weekly monitoring («mw» in aux) and the leader
+segment (meta.seg in the core meta row); it is not a SQL or production-volume benchmark.
+Start fixture_server.py first (port 8767, or TP_PORT; TP_BASE for this test).
 """
 import json
 import os
@@ -12,12 +13,12 @@ BASE = os.environ.get('TP_BASE', 'http://127.0.0.1:8767/')
 TABS = ['onepager', 'structure', 'movement', 'turnover', 'hiring',
         'tgrowth', 'monitor', 'office', 'ai', 'review']
 
-# 10.12: .mon-per-sw (weekly «Месяц | Неделя» switch) exists only in the single delivery.
-# Only the obsolete availability presentation is intentionally different. No
+# 29.12 (owner): weekly monitoring and leader segments are ported here; the «Месяц | Неделя» switch (.mon-per-sw)
+# stays in the comparison. Only the obsolete availability presentation is intentionally different. No
 # numeric cells, SVG labels, conclusions, chart geometry or headings are removed.
 CONTENT = """() => {
   const el=document.querySelector('#view').cloneNode(true);
-  el.querySelectorAll('.nav-dev,.dev-tag,.dev-note,.st-dev,.in-chip.dev,.mon-per-sw').forEach(n=>n.remove());
+  el.querySelectorAll('.nav-dev,.dev-tag,.dev-note,.st-dev,.in-chip.dev').forEach(n=>n.remove());
   return el.textContent.replace(/\\s+/g,' ').trim();
 }"""
 MODEL = """() => {
@@ -35,11 +36,25 @@ ROW_FACTS = """() => [...document.querySelectorAll('#view .mrow[data-metric]')].
   pending:r.classList.contains('tp-op-pending'),
   facts:[...r.querySelectorAll('.m-val,.col-num')].map(n=>n.textContent.replace(/\\s+/g,' ').trim())
 }))"""
+# 29.12 (owner): weekly monitoring is ported — «Неделя» on Monitor; weekly rows «mw» arrive with aux
+WEEKLY = "() => JSON.stringify(window.TPDATA.monWeekly(window.TPDATA.reportLeaves(window.__pvtState.tp.S)))"
+# 29.12 (owner): the leader segment is ported — the preset already applies at the first paint
+SEG_STATE = """() => ({hidden:window.__pvtState.tp.S.hiddenMetrics.slice().sort(),
+  preset:window.TPDATA.activePreset(window.__pvtState.tp.S),seg:window.TPDATA.segSet()})"""
+TABS_ON = "() => [...document.querySelectorAll('.nav-i[data-tab]')].map(x=>x.dataset.tab)"
+# Time margins between part arrivals scale with TP_SLOW (default 1 — as before). In a slow single-process browser
+# (the agent sandbox) a round trip can be longer than the margins: with 1 the first block falls on the previous
+# build as well. The margins grow; the order of arrivals and every check stay the same.
+SLOW = float(os.environ.get('TP_SLOW', '1'))
+
+
+def delayed(parts, extra=''):
+    return extra + ('&' if extra else '') + 'delay=' + ','.join('%s:%d' % (k, v * SLOW) for k, v in parts)
 
 
 def compare_equal(actual, expected, label):
     if actual != expected:
-        path = '/tmp/teampulse-parity-mismatch.json'
+        path = os.environ.get('TP_MISMATCH', '/tmp/teampulse-parity-mismatch.json')
         with open(path, 'w') as f:
             json.dump({'check': label, 'split': actual, 'ordinary': expected}, f, ensure_ascii=False, indent=2)
         raise AssertionError(label + ': mismatch; details in ' + path)
@@ -68,10 +83,10 @@ def main():
         def go(frame, tab):
             frame.locator('.nav-i[data-tab="'+tab+'"]').click()
 
-        def compare_pages(split, ordinary, label):
+        def compare_pages(split, ordinary, label, tabs=None):
             compare_equal(split.evaluate(MODEL), ordinary.evaluate(MODEL), label + ' data model')
             count = 0
-            for tab in TABS:
+            for tab in (tabs or TABS):
                 for frame in [split, ordinary]:
                     go(frame, tab)
                 compare_equal(split.evaluate(CONTENT), ordinary.evaluate(CONTENT), label + ' ' + tab)
@@ -84,6 +99,17 @@ def main():
                     for frame in [split, ordinary]:
                         frame.locator('[data-subtab="'+sub+'"]').first.click()
                     compare_equal(split.evaluate(CONTENT), ordinary.evaluate(CONTENT), label + ' ' + tab + '/' + sub)
+                    count += 1
+                if tab == 'monitor':
+                    # 29.12 (owner): weekly monitoring is ported — «Неделя» must match the ordinary chart
+                    assert split.locator('[data-monper]').count() == 2, label + ': no «Месяц | Неделя» switch in the split delivery'
+                    for frame in [split, ordinary]:
+                        go(frame, 'monitor')   # default sub tab is «Рабочая активность» — the switch lives in its panel header
+                        frame.locator('[data-monper="w"]').click()
+                    compare_equal(split.evaluate(WEEKLY), ordinary.evaluate(WEEKLY), label + ' monitor weekly model')
+                    compare_equal(split.evaluate(CONTENT), ordinary.evaluate(CONTENT), label + ' monitor/weekly')
+                    for frame in [split, ordinary]:
+                        frame.locator('[data-monper="m"]').click()
                     count += 1
             print('PASS:', label, 'model, readiness and', count, 'subtabs match ordinary delivery', flush=True)
 
@@ -101,9 +127,8 @@ def main():
         # already the visible layout; only regions needing that part are pending.
         ref_page, ref = open_page('single=1&rich=1')
         for late in ['people', 'flow', 'aux']:
-            delays = {part: 900 for part in ['people', 'flow', 'aux']}
-            delays[late] = 5000
-            query = 'rich=1&delay=core:100,' + ','.join(k+':'+str(v) for k, v in delays.items())
+            parts = [(part, 900) for part in ['people', 'flow', 'aux']]
+            query = delayed([(part, 5000 if part == late else d) for part, d in parts], 'rich=1')
             pg, pf = open_page(query)
             assert not pf.evaluate('window.TP_PARTS.have.'+late), 'must observe incomplete response'
             rows = compare_ready_rows(pf, ref, late + ' first core')
@@ -133,7 +158,7 @@ def main():
         ref_page.close()
         print('PASS: normal One-pager from core; independently delayed parts; ready values match golden rows; safe expansion and references', flush=True)
 
-        page, split = open_page('rich=1&delay=core:100,people:1600,flow:2300,aux:3200')
+        page, split = open_page(delayed([('core', 100), ('people', 1600), ('flow', 2300), ('aux', 3200)], 'rich=1'))
         assert not split.evaluate('window.TP_PARTS.have.aux'), 'fixture must exercise partial first render'
         assert not split.evaluate('!!window.TPDATA.MIX_BY_KEY.stream'), 'core must not contain stream dimensions'
         stream_tabs = 'window.TPSCREENS.blocks.structure.subTabs.map(t=>t[0])'
@@ -183,9 +208,26 @@ def main():
             compare_equal(split.evaluate(CONTENT), ordinary.evaluate(CONTENT), 'stream selection '+unit+' chapter')
         print('PASS: stream dimension absent in core, added by people, removed for B and restored for A; tab and chapter match golden', flush=True)
 
+        # 29.12 (owner): the leader segment is ported — meta.seg rides in the core meta row. With a segment the very
+        # first paint already carries its preset (the report first runs only when core has arrived): preset state, tabs,
+        # model, readiness and every screen match the ordinary chart.
+        sp, spf = open_page(delayed([('people', 900), ('flow', 1400), ('aux', 1900)], 'rich=1&seg=1'))
+        op, opf = open_page('single=1&rich=1&seg=1')
+        assert not spf.evaluate('window.TP_PARTS.have.aux'), 'fixture must exercise a partial first render with a segment'
+        settled(spf)
+        compare_equal(spf.evaluate(SEG_STATE), opf.evaluate(SEG_STATE), 'segment first paint state')
+        seg_tabs = opf.evaluate(TABS_ON)
+        # the admin's own segment is turnover_y + regret: no AI metric, so the AI tab is off
+        assert 'turnover' in seg_tabs and 'ai' not in seg_tabs, seg_tabs
+        compare_equal(spf.evaluate(TABS_ON), seg_tabs, 'segment tabs')
+        compare_pages(spf, opf, 'segment response', seg_tabs)
+        sp.close()
+        op.close()
+        print('PASS: leader segment — preset state, tabs, model, readiness and screens match ordinary delivery', flush=True)
+
         page.close()
         single.close()
-        zp, zs = open_page('rich=1&zero=1&delay=people:1200,flow:1700,aux:2300')
+        zp, zs = open_page(delayed([('people', 1200), ('flow', 1700), ('aux', 2300)], 'rich=1&zero=1'))
         op, osf = open_page('single=1&rich=1&zero=1')
         settled(zs)
         # Zero fields must not be reclassified to hide their golden eligibility.

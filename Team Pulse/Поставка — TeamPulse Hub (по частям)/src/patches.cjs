@@ -24,12 +24,19 @@ function read(root,file){
     // 10.12: annual review rows (rvc/rvyear/…) arrive in people; meta.rv in core.
     src=replace(src,"ai:['aux']};","ai:['aux'],review:['people']};");
     src=replace(src,"const PART_NAMES=", "Object.keys(BLOCK_PARTS).forEach(k=>{if(BLOCK_PARTS[k].indexOf('aux')<0)BLOCK_PARTS[k].push('aux')});\nconst PART_NAMES=");
-    // 10.12 (owner): leader-segment metrics stay in the single delivery only.
-    src=replace(src,'const g=REAL&&REAL.seg;','const g=null;');
+    // 29.12 (owner): leader segments are ported to the split delivery. meta.seg rides in the meta row of the core
+    // part, and the report first runs only once core has arrived (parts.js), so DEFAULT_STATE already carries the
+    // segment preset at the first paint. The replace only pins the anchor: a changed source fails the build instead
+    // of silently dropping the preset.
+    src=replace(src,'const g=REAL&&REAL.seg;','const g=REAL&&REAL.seg;');
   }
   if(file==='screens/monitor.js'){
-    // 10.12 (owner): weekly monitoring stays in the single delivery only — no «Месяц | Неделя» switch.
-    src=replace(src,"panelEnd(S){return (S.subTab||'activity')==='activity'?perSwitch(S.monPer==='w'):''},",'');
+    // 29.12 (owner): weekly monitoring is ported to the split delivery. The «Месяц | Неделя» switch comes from the
+    // common source unchanged; the replace only pins its anchor, so a changed source fails the build instead of
+    // silently dropping the switch. Weekly rows «mw» arrive in aux (build-sql.py keeps the mw branch); every block
+    // already waits for aux (BLOCK_PARTS above), so the weekly screen is never drawn before its rows.
+    src=replace(src,"panelEnd(S){return (S.subTab||'activity')==='activity'?perSwitch(S.monPer==='w'):''},",
+      "panelEnd(S){return (S.subTab||'activity')==='activity'?perSwitch(S.monPer==='w'):''},");
   }
   // Readiness is presentation state, not a change to the golden data model.
   // Recompute from the current API after each background merge.
@@ -51,9 +58,11 @@ function read(root,file){
       '    const current=D.MIX_GROUPS.find(x=>x.key===g.key)||g;\n    const tops=current.dims.map(dk=>mixTop(c.lp,dk)).filter(Boolean);');
   }
   if(file==='app.js'){
-    // 10.12 (owner): no weekly monitoring here — month only, «mper=w» in a link is ignored.
-    src=replace(src,"S.monPer=q.get('mper')==='w'?'w':'m';","S.monPer='m';");
-    src=replace(src,"if(mpr){S.monPer=mpr.dataset.monper==='w'?'w':'m';render(true);return}","");
+    // 29.12 (owner): weekly monitoring is ported — S.monPer from the link («mper=w») and the switch click handler
+    // stay as in the common source; both replaces only pin their anchors.
+    src=replace(src,"S.monPer=q.get('mper')==='w'?'w':'m';","S.monPer=q.get('mper')==='w'?'w':'m';");
+    src=replace(src,"if(mpr){S.monPer=mpr.dataset.monper==='w'?'w':'m';render(true);return}",
+      "if(mpr){S.monPer=mpr.dataset.monper==='w'?'w':'m';render(true);return}");
     // Single-chart load diagnostics (82d32b4) are not part of this delivery; TP_TIMING covers the parts.
     src=replace(src,"const diag=$('#reportTiming');","const diag=null;");
     src=replace(src,'function navDev(bk){','function navDev(bk){return "";');

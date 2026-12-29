@@ -1,10 +1,17 @@
-"""Run against fixture_server.py; Playwright + Chromium required."""
+"""Run against fixture_server.py (port 8767 or TP_PORT); Playwright + Chromium required.
+29.12 (owner): weekly monitoring and leader segments are ported to this delivery — «Месяц | Неделя» with the «mw» rows of aux
+and meta.seg of the core meta row; both are checked here against the stand's single chart on the same synthetic responses."""
 from playwright.sync_api import sync_playwright
 import json
 import os
 
-BASE = 'http://127.0.0.1:8767/'
+BASE = os.environ.get('TP_BASE', 'http://127.0.0.1:8767/')
 TABS = ['onepager', 'structure', 'movement', 'turnover', 'hiring', 'tgrowth', 'monitor', 'office', 'ai', 'review']
+# 29.12 (owner): weekly monitoring is ported — the «Неделя» model on Monitor (rows «mw» arrive with aux)
+WEEKLY = 'JSON.stringify(window.TPDATA.monWeekly(window.TPDATA.reportLeaves(window.__pvtState.tp.S)))'
+HIDDEN = 'JSON.stringify(window.__pvtState.tp.S.hiddenMetrics.slice().sort())'
+TABS_ON = '[...document.querySelectorAll(".nav-i[data-tab]")].map(x=>x.dataset.tab)'
+SEG_NOTE = '(document.querySelector("#segNote")||{innerText:""}).innerText.replace(/\\s+/g," ").trim()'
 
 
 def main():
@@ -30,21 +37,20 @@ def main():
         def go(f, tab):
             f.locator('.nav-i[data-tab="'+tab+'"]').click()
 
-        def compare(a, c):
-            # Only obsolete availability copy differs (and .mon-per-sw — the weekly
-            # switch exists only in the single delivery since 10.12).
-            # Only obsolete availability copy differs. Keep every metric,
-            # chart label, table cell and conclusion in the comparison.
+        def compare(a, c, tabs=TABS):
+            # Only obsolete availability copy differs. The weekly «Месяц | Неделя» switch is ported here (29.12)
+            # and stays in the comparison. Keep every metric, chart label, table cell and conclusion in it.
+            # tabs — what to walk (TABS; with a leader segment only the tabs the segment keeps on)
             def content(f):
                 return f.locator('#view').evaluate('''e => {
                   const n=e.cloneNode(true);
-                  n.querySelectorAll('.dev-note,.dev-tag,.in-chip.dev,.st-dev,.mon-per-sw').forEach(x=>x.remove());
+                  n.querySelectorAll('.dev-note,.dev-tag,.in-chip.dev,.st-dev').forEach(x=>x.remove());
                   n.querySelectorAll('.op-stp').forEach(x=>{
                     if(/^(Метрика в разработке|Данные показателя не получены)/.test(x.textContent))x.remove();
                   });
                   return n.textContent.replace(/\\s+/g,' ').trim();
                 }''')
-            for tab in TABS:
+            for tab in tabs:
                 for f in [a, c]:
                     go(f, tab)
                 assert content(a) == content(c), tab
@@ -70,7 +76,7 @@ def main():
         single, sf = open_page('single=1')
         compare(f, sf)
         print('PASS: partial charts, stable root, unrelated flow, all tabs/subtabs match ordinary chart', flush=True)
-        # 10.12: annual review is moved here; weekly monitoring and leader segments are not.
+        # 10.12: annual review is moved here. 29.12 (owner): weekly monitoring and leader segments are moved here too.
         go(f, 'review')
         assert f.evaluate('window.TPDATA.reviewData(window.TPDATA.reportLeaves(window.__pvtState.tp.S)).state') == 'ready'
         assert f.locator('#view .review-screen').count() == 1 and 'Eligible' in f.locator('#view').inner_text()
@@ -81,10 +87,89 @@ def main():
         assert cols == [[4, 9, True], [5, 10, False]], cols
         go(f, 'monitor')
         go(sf, 'monitor')
-        assert f.locator('[data-monper]').count() == 0, 'no «Месяц | Неделя» switch in the split delivery'
-        assert sf.locator('[data-monper]').count() == 2, 'the single delivery keeps it (stripped from parity text only)'
-        assert not f.evaluate('window.TPDATA.SEG'), 'no leader-segment preset in the split delivery'
-        print('PASS: review tab with data; no weekly switch, no segment preset', flush=True)
+        assert f.locator('[data-monper]').count() == 2, '«Месяц | Неделя» switch in the split delivery'
+        assert sf.locator('[data-monper]').count() == 2, 'the single delivery keeps it'
+        for fr in (f, sf):
+            fr.locator('[data-monper="w"]').click()
+        assert 'Неделя к неделе не сравнивается' in f.locator('#view').inner_text(), 'weekly mode is shown'
+        weekly = f.evaluate(WEEKLY)
+        assert weekly and weekly != 'null', 'weekly model is built from the «mw» rows of aux'
+        assert weekly == sf.evaluate(WEEKLY), 'weekly model matches the ordinary chart'
+        assert f.locator('[data-monper="w"]').get_attribute('aria-pressed') == 'true'
+        for fr in (f, sf):
+            fr.locator('[data-monper="m"]').click()
+        assert f.locator('[data-monper="m"]').get_attribute('aria-pressed') == 'true', 'back to months'
+        # no meta.seg in the response (an old dataset): no segment card, all metrics on — as in the ordinary chart.
+        # (TPDATA.segSet(), not TPDATA.SEG: in this build the SEG name is pruned — nothing refers to it)
+        assert not f.evaluate('window.TPDATA.segSet()'), 'no leader-segment preset without meta.seg'
+        assert f.evaluate('window.TPDATA.activePreset(window.__pvtState.tp.S)') != 'seg', 'no active segment preset without meta.seg'
+        assert f.evaluate(SEG_NOTE) == '' and sf.evaluate(SEG_NOTE) == '', 'no segment card without meta.seg'
+        assert f.evaluate(HIDDEN) == sf.evaluate(HIDDEN), 'metric set without a segment matches the ordinary chart'
+        print('PASS: review tab with data; weekly switch and «Неделя» match the ordinary chart; no segment without meta.seg', flush=True)
+
+        # 29.12: weekly rows «mw» ride in aux. Until aux lands, Monitor stays in the preview state and has no
+        # «Месяц | Неделя» switch at all — weeks cannot be switched on without their data; the switch comes with them.
+        wp, wf = open_page('delay=people:800,flow:1200,aux:6000')
+        go(wf, 'monitor')
+        wf.wait_for_function('window.TP_PARTS.have.people')
+        assert not wf.evaluate('window.TP_PARTS.have.aux'), 'fixture must exercise aux pending'
+        assert wf.locator('.tp-core-preview,.part-wait').count() >= 1, 'preview until aux'
+        assert wf.locator('[data-monper]').count() == 0, 'no weekly switch before its data (aux) arrives'
+        wf.wait_for_function('window.TP_PARTS.have.aux && !window.__pvtState.tp.pending')
+        wf.wait_for_selector('[data-monper="w"]').click()
+        view = wf.locator('#view').inner_text()
+        assert 'Неделя к неделе не сравнивается' in view and 'Нет недельных данных' not in view, view[:300]
+        # The choice survives a new unit: while its parts are in flight the tab is a preview again (no weekly
+        # numbers, no switch), then the weekly screen of the new unit returns with «Неделя» still on.
+        # The moment «people of the new unit is here, its aux is not» is observed inside the page (every 25 ms):
+        # in a slow single-process browser a round trip can be longer than the gap between people and aux,
+        # and an assert made after a wait would miss it.
+        wf.evaluate("""()=>{window.__obs=[];(function tick(){const P=window.TP_PARTS||{have:{}},R=window.TP_REAL;
+          window.__obs.push([!!(R&&R.req[0]==='A'),!!P.have.people,!!P.have.aux,document.querySelectorAll('[data-monper]').length,
+            window.__pvtState.tp.S.monPer]);if(window.__obs.length<600)setTimeout(tick,25)})()}""")
+        wp.evaluate('DELAY.core=300;DELAY.people=1500;DELAY.flow=2500;DELAY.aux=3500')
+        wf.locator('#btnSetup').click()
+        wf.locator('[data-upick="T/A"]').click()
+        wf.locator('#btnApply').click()
+        wf.wait_for_function('["people","flow","aux"].every(k=>window.TP_PARTS.have[k]) && !window.__pvtState.tp.pending')
+        mid = [o for o in wf.evaluate('window.__obs') if o[0] and o[1] and not o[2]]
+        assert mid, 'people of the new unit must be ready before its aux (observed in the page)'
+        assert all(o[3] == 0 and o[4] == 'w' for o in mid), mid[:3]   # no weekly numbers before aux; the choice is kept
+        assert wf.locator('[data-monper="w"]').get_attribute('aria-pressed') == 'true', 'still «Неделя» for the new unit'
+        assert 'Неделя к неделе не сравнивается' in wf.locator('#view').inner_text()
+        wp.close()
+        print('PASS: no weekly switch before aux; «Неделя» after aux; the choice survives a new unit without zeros', flush=True)
+
+        # 29.12: the leader segment is ported. meta.seg rides in the meta row of core, and the report first runs only
+        # when core has arrived — so the very first paint already shows the segment preset: the header card, the metric
+        # set by default and the tabs the segment switches on/off. All of it matches the ordinary chart on the same response.
+        sp, sf2 = open_page('rich=1&seg=1')
+        op, of = open_page('single=1&rich=1&seg=1')
+        settled(sf2); settled(of)
+        seg = 'JSON.stringify(window.TPDATA.segSet())'
+        assert sf2.evaluate(seg) and sf2.evaluate(seg) != 'null', 'segment preset is built from meta.seg of the core part'
+        assert sf2.evaluate(seg) == of.evaluate(seg), 'segment preset matches the ordinary chart'
+        assert sf2.evaluate(HIDDEN) == of.evaluate(HIDDEN), 'default metric set by segment matches the ordinary chart'
+        preset = 'window.TPDATA.activePreset(window.__pvtState.tp.S)'
+        assert preset and sf2.evaluate(preset) == of.evaluate(preset) == 'seg', 'segment preset is the active one'
+        card_split, card_ord = sf2.evaluate(SEG_NOTE), of.evaluate(SEG_NOTE)
+        assert card_split and card_split == card_ord, ('header segment card', card_split[:200], card_ord[:200])
+        assert 'ВАШ СЕГМЕНТ' in card_split.upper() and 'Руководитель IT среднего звена' in card_split and 'Почему так?' in card_split, card_split[:200]   # innerText: caps as rendered
+        assert sf2.evaluate(TABS_ON) == of.evaluate(TABS_ON), 'tabs by segment match the ordinary chart'
+        # the admin's own segment (turnover_y, regret) has no AI metric — the AI tab is off in both charts;
+        # the AI-by-segment case (login aiuser) is covered by segment.py
+        assert 'review' in sf2.evaluate(TABS_ON) and 'ai' not in sf2.evaluate(TABS_ON), sf2.evaluate(TABS_ON)
+        compare(sf2, of, sf2.evaluate(TABS_ON))
+        # the setup window: the segment block with the preset on, as in the ordinary chart
+        for fr in (sf2, of):
+            fr.locator('#btnSetup').click()
+        assert sf2.locator('#segPick .seg-pick.on').count() == 1, 'segment block in the setup window'
+        assert 'Руководитель IT среднего звена' in sf2.locator('#segPick').inner_text()
+        for fr in (sf2, of):
+            fr.locator('#btnCancel, [data-close]').first.click()
+        assert not errors, json.dumps(errors, ensure_ascii=False)
+        sp.close(); op.close()
+        print('PASS: leader segment at first paint — preset, metric set, header card, tabs and all screens match the ordinary chart', flush=True)
 
         # Applying a new unit on Monitor: core alone must not reset the old view;
         # core+people unlock it before flow/aux arrive.

@@ -1,7 +1,8 @@
 {#- TeamPulse Hub, дашборд «по частям». ЧАСТЬ dict — главный чарт: справочник узлов, от фильтров не зависит.
-    Собрано build-sql.py (папка поставки «по частям») из датасета единой поставки (файл 2): тот же текст без
-    недельного мониторинга (ветка mw) и сегмента руководителя (meta.seg); часть задаёт строка {% set PART = 'dict' %}.
-    Руками не править: правка — в файле 2, затем скрипт. Описание строк и колонок ответа — в шапке файла 2.
+    Собрано build-sql.py (папка поставки «по частям») из датасета единой поставки (файл 2): тот же текст,
+    часть задаёт строка {% set PART = 'dict' %}. Сегмент руководителя (meta.seg) едет в meta строке части core,
+    недельный мониторинг (ветка mw) читает только часть aux.
+    Руками не править: правка — в файл 2, затем скрипт. Описание строк и колонок ответа — в шапке файла 2.
     Колонки: role, id, pid, lvl, nm, kids, j, ms, mx. Первая строка части — role = 'part'. -#}
 {#- Строковый литерал ClickHouse: сначала слэш → \\, затем кавычка → '' (не \': лексер
     sqlparse Proteus его не понимает — тихо меняет ответ); слэши в конце — repeat(char(92), N). -#}
@@ -423,6 +424,25 @@ WITH
              ',"dt":"', cxdd, '","schema":"hub-2","enc":"a1","cuts":["paint","it","staff"', if(has(tupleElement({{ FV }}, 4), '∅'), '', ',"act"'), ']',
              ',"mk":"{% for m in M %}{{ m[0] }}{% if not loop.last %},{% endif %}{% endfor %}"',
              ',"rv":', toJSONString(ifNull((SELECT mx_val FROM prod_proteus.teampulse_hub_review_test WHERE mx_key = 'rvmeta' LIMIT 1), '')),
+             {#- 07.12 (описание владельца, ноутбук 04.12): сегмент руководителя — юнит, где текущий логин руководитель
+                 (teampulse_hub_unit.head_login); их несколько — юнит по умолчанию (scope), если он среди них, иначе верхний по
+                 уровню. Сегмент, описание и рекомендованные метрики (ключи дашборда через запятую) — для галочек «Настрой свой
+                 дашборд». Не руководитель или пусто — пустые строки: отчёт как раньше. Подзапрос без строк — NULL: без ifNull он обнулил
+                 бы всю строку meta.
+                 21.12 (владелец, ноутбук от 21.12): ещё два текста того же юнита — sd2 = segment_desc_full (почему руководитель
+                 отнесён к сегменту) и mr = metric_rationale (описание самого сегмента); читает чарт (ⓘ у названия сегмента и две строки
+                 в окне настройки). Не руководитель — прежний пустой ответ без sd2 / mr: запасная строка не меняется, на неё опирается
+                 генератор датасетов «по частям»; чарт читает отсутствие ключей как пустые тексты.
+                 Колонки обязательны: без нового ноутбука запрос падает — сначала ноутбук, потом датасет #}
+             ',"seg":', ifNull((SELECT concat('{"u":', toJSONString(sg.1), ',"s":', toJSONString(sg.2), ',"sd":', toJSONString(sg.3),
+                                       ',"m":', toJSONString(sg.4), ',"sd2":', toJSONString(sg.5), ',"mr":', toJSONString(sg.6), '}')
+                         FROM (SELECT tuple(ifNull(unit_rk, ''), ifNull(toString(segment), ''), ifNull(toString(segment_desc), ''),
+                                       ifNull(toString(suggested_metrics), ''), ifNull(toString(segment_desc_full), ''),
+                                       ifNull(toString(metric_rationale), '')) AS sg
+                               FROM prod_proteus.teampulse_hub_unit
+                               WHERE lowerUTF8(trimBoth(ifNull(toString(head_login), ''))) = {{ me() }} AND {{ me() }} != ''
+                               ORDER BY ifNull(unit_rk, '') = cxs DESC, toInt32(ifNull(unit_lvl, 0)), ifNull(unit_rk, '')
+                               LIMIT 1)), '{"u":"","s":"","sd":"","m":""}'),
              ',"req":', toJSONString({{ qa(unit_req) }}),
              ',"paint":', toJSONString({{ qa(F['paint']) }}),
              ',"it":', toJSONString({{ qa(F['it']) }}),
@@ -724,6 +744,28 @@ WITH
         GROUP BY u8, w8
       )
       WHERE a8[2] > 0
+      {% endif %}
+      {% if P_AUX %}{{ ua(U1) }}
+      {#- 26.11: мониторинг по неделям (teampulse_hub_series_week, параграф «hub · 3в») — у каждого узла ответа последние
+          16 недель источника (105 дней от последней недели; последняя может быть неполной — чарт сверяет её воскресенье
+          с датой данных): «ГГГГ-ММ-ДД|люди,Σчасов,n часов,Σдолей звонков,n долей,переработка,норма,недоработка,не размечено».
+          Суммы по срезам — под фильтрами отчёта (cond): часы и доля — суммы средних по людям и число людей, делит чарт.
+          Таблицу создаёт ноутбук с 26.11: без неё датасет падает, как без aiw (сначала ноутбук, потом датасет). Узел без
+          недель в ответе — недельный режим показывает «нет данных», не нули #}
+      /*mw<*/SELECT u7 AS u3, 'mw' AS k3, concat(toString(w7), '|', arrayStringConcat(arrayMap(x -> toString(round(x, 3)), a7), ',')) AS v3,
+             toFloat64(1) AS n4
+      FROM
+      (
+        SELECT ifNull(node_rk, '') AS u7, toDate(assumeNotNull(report_week)) AS w7,
+               [sum(toFloat64(ifNull(hc_cnt, 0))), sum(toFloat64(ifNull(wt_sum, 0))), sum(toFloat64(ifNull(wt_n, 0))),
+                sum(toFloat64(ifNull(tk_sum, 0))), sum(toFloat64(ifNull(tk_n, 0))), sum(toFloat64(ifNull(over_cnt, 0))),
+                sum(toFloat64(ifNull(norm_cnt, 0))), sum(toFloat64(ifNull(under_cnt, 0))), sum(toFloat64(ifNull(grey_cnt, 0)))] AS a7
+        FROM prod_proteus.teampulse_hub_series_week
+        WHERE node_rk IN {{ PK }} AND {{ cond() }}
+          AND report_week >= (SELECT addDays(max(report_week), -105) FROM prod_proteus.teampulse_hub_series_week)
+        GROUP BY u7, w7
+      )
+      WHERE a7[1] > 0/*>mw*/
       {% endif %}
       {% if P_AUX %}{{ ua(U1) }}
       {#- поставка 106: «Кто пользуется?» и «Как пользуется?» — разрезы последней полной недели (teampulse_hub_aix ноутбука:

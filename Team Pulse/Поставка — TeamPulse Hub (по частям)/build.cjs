@@ -1,5 +1,8 @@
-/* Isolated experimental build. Writes only the two charts beside this file.
-   Shared sources are read-only; exact patch anchors fail on incompatible updates. */
+/* Build of the production (split) delivery. Writes only the two charts beside this file.
+   Shared sources are read-only; exact patch anchors fail on incompatible updates.
+   Prod = this folder by the owner's decision of 18.11.2026 (reconfirmed 28.12.2026); the single delivery
+   «Поставка — TeamPulse Hub» is the test stand. Features travel here from the stand only by the owner's decision
+   (AGENTS.md of this folder). */
 const fs=require('fs'), path=require('path');
 const dep=require('module').createRequire(path.join(__dirname,'..','proteus','build.js'));
 const babel=dep('@babel/core'), acorn=dep('acorn'), MIN=dep('./min.cjs');
@@ -81,6 +84,7 @@ const HEAD_MAIN=`// ============================================================
 // TeamPulse Hub — ГЛАВНЫЙ чарт дашборда «по частям» (тип ECHARTS). СОБРАН АВТОМАТИЧЕСКИ:
 // не правьте здесь — правка живёт в исходниках макета (папка «Team Pulse»),
 // сборка: node "Team Pulse/Поставка — TeamPulse Hub (по частям)/build.cjs".
+// Продовая поставка (решение владельца 18.11.2026, подтверждено 28.12.2026); «Поставка — TeamPulse Hub» — тестовый стенд.
 // Датасет главного чарта — часть dict (справочник узлов). Остальные части (core, people, flow, aux)
 // присылают чарты-загрузчики того же дашборда по каналу postMessage (proteus/parts.js).
 // «Измерения» чарта — все колонки датасета: role, id, pid, lvl, nm, kids, j, ms, mx. Метрик и сортировки нет.
